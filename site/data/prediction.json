@@ -1,0 +1,635 @@
+{
+ "generated_at": "2026-11-29T12:16+08:00",
+ "quarter": "2026Q4",
+ "data_date": "2026-11-23",
+ "final": true,
+ "dates": {
+  "cutoff": "2026-11-23",
+  "announce": "2026-12-04",
+  "execution": "2026-12-18",
+  "effective": "2026-12-21"
+ },
+ "adds": [
+  {
+   "code": "1301",
+   "name": "台塑",
+   "reason": "固定 50 檔：排名 49 最高非成分股遞補"
+  }
+ ],
+ "deletes": [
+  {
+   "code": "2449",
+   "name": "京元電子",
+   "reason": "成分股排名 68 ≥ 61"
+  }
+ ],
+ "reserve": [
+  {
+   "code": "2379",
+   "name": "瑞昱",
+   "reason": ""
+  },
+  {
+   "code": "1326",
+   "name": "台化",
+   "reason": ""
+  },
+  {
+   "code": "3661",
+   "name": "世芯-KY",
+   "reason": ""
+  },
+  {
+   "code": "2801",
+   "name": "彰銀",
+   "reason": ""
+  },
+  {
+   "code": "2207",
+   "name": "和泰車",
+   "reason": ""
+  }
+ ],
+ "table": [
+  {
+   "rank": 25,
+   "code": "2327",
+   "name": "國巨*",
+   "close": 310.0,
+   "mcap": 6396,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 26,
+   "code": "2880",
+   "name": "華南金",
+   "close": 44.9,
+   "mcap": 6311,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 27,
+   "code": "2357",
+   "name": "華碩",
+   "close": 758.0,
+   "mcap": 5630,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 28,
+   "code": "2890",
+   "name": "永豐金",
+   "close": 36.7,
+   "mcap": 5425,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 29,
+   "code": "3653",
+   "name": "健策",
+   "close": 3685.0,
+   "mcap": 5424,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 30,
+   "code": "2892",
+   "name": "第一金",
+   "close": 37.65,
+   "mcap": 5414,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 31,
+   "code": "2059",
+   "name": "川湖",
+   "close": 5640.0,
+   "mcap": 5375,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 32,
+   "code": "7769",
+   "name": "鴻勁",
+   "close": 2910.0,
+   "mcap": 5236,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 33,
+   "code": "3231",
+   "name": "緯創",
+   "close": 148.5,
+   "mcap": 5093,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 34,
+   "code": "2603",
+   "name": "長榮",
+   "close": 234.5,
+   "mcap": 5077,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 35,
+   "code": "2883",
+   "name": "凱基金",
+   "close": 29.6,
+   "mcap": 5024,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 36,
+   "code": "3008",
+   "name": "大立光",
+   "close": 3620.0,
+   "mcap": 4735,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 37,
+   "code": "6446",
+   "name": "藥華藥",
+   "close": 1120.0,
+   "mcap": 4731,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 38,
+   "code": "2395",
+   "name": "研華",
+   "close": 536.0,
+   "mcap": 4658,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 39,
+   "code": "3045",
+   "name": "台灣大",
+   "close": 123.0,
+   "mcap": 4580,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 40,
+   "code": "2344",
+   "name": "華邦電",
+   "close": 95.5,
+   "mcap": 4508,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 41,
+   "code": "8046",
+   "name": "南電",
+   "close": 670.0,
+   "mcap": 4329,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 42,
+   "code": "1216",
+   "name": "統一",
+   "close": 75.5,
+   "mcap": 4290,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 43,
+   "code": "2301",
+   "name": "光寶科",
+   "close": 185.5,
+   "mcap": 4222,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 44,
+   "code": "5880",
+   "name": "合庫金",
+   "close": 25.9,
+   "mcap": 4163,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 45,
+   "code": "2368",
+   "name": "金像電",
+   "close": 782.0,
+   "mcap": 4149,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 46,
+   "code": "2360",
+   "name": "致茂",
+   "close": 927.0,
+   "mcap": 3942,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 47,
+   "code": "4958",
+   "name": "臻鼎-KY",
+   "close": 331.5,
+   "mcap": 3764,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 48,
+   "code": "4904",
+   "name": "遠傳",
+   "close": 103.0,
+   "mcap": 3716,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 49,
+   "code": "1301",
+   "name": "台塑",
+   "close": 56.8,
+   "mcap": 3616,
+   "member": false,
+   "tag": "add",
+   "prev_reserve": true,
+   "lead_009816": true
+  },
+  {
+   "rank": 50,
+   "code": "2379",
+   "name": "瑞昱",
+   "close": 666.0,
+   "mcap": 3433,
+   "member": false,
+   "tag": "reserve",
+   "prev_reserve": true,
+   "lead_009816": false
+  },
+  {
+   "rank": 51,
+   "code": "1326",
+   "name": "台化",
+   "close": 58.5,
+   "mcap": 3429,
+   "member": false,
+   "tag": "reserve",
+   "prev_reserve": false,
+   "lead_009816": true
+  },
+  {
+   "rank": 52,
+   "code": "3661",
+   "name": "世芯-KY",
+   "close": 3560.0,
+   "mcap": 3075,
+   "member": false,
+   "tag": "reserve",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 53,
+   "code": "2801",
+   "name": "彰銀",
+   "close": 25.1,
+   "mcap": 3027,
+   "member": false,
+   "tag": "reserve",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 54,
+   "code": "3665",
+   "name": "貿聯-KY",
+   "close": 1430.0,
+   "mcap": 2854,
+   "member": true,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 55,
+   "code": "2207",
+   "name": "和泰車",
+   "close": 500.0,
+   "mcap": 2786,
+   "member": false,
+   "tag": "reserve",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 56,
+   "code": "2615",
+   "name": "萬海",
+   "close": 96.1,
+   "mcap": 2697,
+   "member": false,
+   "tag": "",
+   "prev_reserve": true,
+   "lead_009816": false
+  },
+  {
+   "rank": 57,
+   "code": "2002",
+   "name": "中鋼",
+   "close": 16.85,
+   "mcap": 2651,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 58,
+   "code": "3034",
+   "name": "聯詠",
+   "close": 431.0,
+   "mcap": 2636,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 59,
+   "code": "3189",
+   "name": "景碩",
+   "close": 467.5,
+   "mcap": 2463,
+   "member": false,
+   "tag": "",
+   "prev_reserve": true,
+   "lead_009816": true
+  },
+  {
+   "rank": 60,
+   "code": "3481",
+   "name": "群創",
+   "close": 30.25,
+   "mcap": 2417,
+   "member": false,
+   "tag": "",
+   "prev_reserve": true,
+   "lead_009816": false
+  },
+  {
+   "rank": 61,
+   "code": "5876",
+   "name": "上海商銀",
+   "close": 48.85,
+   "mcap": 2399,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 62,
+   "code": "2618",
+   "name": "長榮航",
+   "close": 44.2,
+   "mcap": 2387,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 63,
+   "code": "3044",
+   "name": "健鼎",
+   "close": 442.5,
+   "mcap": 2326,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 64,
+   "code": "6770",
+   "name": "力積電",
+   "close": 48.5,
+   "mcap": 2285,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 65,
+   "code": "3036",
+   "name": "文曄",
+   "close": 161.5,
+   "mcap": 2175,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 66,
+   "code": "4938",
+   "name": "和碩",
+   "close": 79.1,
+   "mcap": 2116,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 67,
+   "code": "2912",
+   "name": "統一超",
+   "close": 199.5,
+   "mcap": 2074,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 68,
+   "code": "2449",
+   "name": "京元電子",
+   "close": 157.0,
+   "mcap": 2016,
+   "member": true,
+   "tag": "delete",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 69,
+   "code": "2313",
+   "name": "華通",
+   "close": 154.5,
+   "mcap": 1906,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 70,
+   "code": "2609",
+   "name": "陽明",
+   "close": 54.5,
+   "mcap": 1903,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 71,
+   "code": "1590",
+   "name": "亞德客-KY",
+   "close": 944.0,
+   "mcap": 1888,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 72,
+   "code": "1101",
+   "name": "台泥",
+   "close": 24.4,
+   "mcap": 1836,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 73,
+   "code": "2376",
+   "name": "技嘉",
+   "close": 253.0,
+   "mcap": 1821,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 74,
+   "code": "2409",
+   "name": "友達",
+   "close": 24.1,
+   "mcap": 1819,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  },
+  {
+   "rank": 75,
+   "code": "1802",
+   "name": "台玻",
+   "close": 58.1,
+   "mcap": 1690,
+   "member": false,
+   "tag": "",
+   "prev_reserve": false,
+   "lead_009816": false
+  }
+ ],
+ "lead_009816": [
+  {
+   "date": "2026-11-17",
+   "stocks": [
+    {
+     "code": "1301",
+     "name": "台塑"
+    },
+    {
+     "code": "1326",
+     "name": "台化"
+    },
+    {
+     "code": "3189",
+     "name": "景碩"
+    }
+   ]
+  }
+ ]
+}

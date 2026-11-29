@@ -1,0 +1,105 @@
+name: 更新網頁與通知
+
+on:
+  schedule:
+    - cron: "30 10 * * 1-5"   # 台灣時間週一至週五 18:30（盤後資料已公布）
+  workflow_dispatch:
+    inputs:
+      force_notify:
+        description: "強制發送 Telegram 通知"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["site/**", "src/**", "data/**", "config.yaml", ".github/workflows/site.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8
+      SITE_URL: https://sky919247us.github.io/tw-stock-datalake/
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安裝套件
+        run: pip install pandas pyyaml requests
+
+      - name: 取得上次部署的預測（比對變動用）
+        run: curl -fsSL "${SITE_URL}data/prediction.json" -o /tmp/prev.json || echo "{}" > /tmp/prev.json
+
+      - name: 重算預測並產生網頁資料
+        working-directory: src
+        run: python -m tw50.export_site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Telegram 通知
+        if: github.event_name != 'push'
+        working-directory: src
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m tw50.notify --prev /tmp/prev.json ${{ inputs.force_notify && '--force' || '' }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  notify-failure:
+    needs: [build, deploy]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 失敗通知
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=❌ tw-stock-datalake 排程失敗：${RUN_URL}" > /dev/null
+          fi
+
+  keepalive:
+    # 公開 repo 60 天無活動會停用排程：每月第一次排程時更新心跳檔
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 心跳
+        run: |
+          if [ "$(cut -c1-7 .heartbeat 2>/dev/null)" != "$(TZ=Asia/Taipei date +%Y-%m)" ]; then
+            TZ=Asia/Taipei date -Iseconds > .heartbeat
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .heartbeat
+            git commit -m "chore: 排程心跳 [skip ci]" && git push || true
+          fi

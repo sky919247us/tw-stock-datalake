@@ -1,0 +1,136 @@
+"""產生網頁用的 JSON：python -m tw50.export_site [--cutoff YYYY-MM-DD]"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from .calendar import get_review_dates, load_holidays, prev_trading_day
+from .constituents import ANCHOR
+from .rank import build_universe
+from .rules import apply_rules, load_config
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "site" / "data"
+TZ = dt.timezone(dt.timedelta(hours=8))
+
+LEAD_009816 = {  # 009816 新納入（手動維護）
+    "2026-11-17": ["1301", "1326", "3189"],
+}
+PREV_RESERVE = {"2026Q4": ["1301", "3481", "3189", "2379", "2615"]}  # 上季公告候補
+
+
+def today_tw() -> dt.date:
+    return dt.datetime.now(TZ).date()
+
+
+def current_review(today: dt.date):
+    """回傳 (quarter 字串, ReviewDates)：執行日尚未過的最近一季。"""
+    for y in (today.year, today.year + 1):
+        for q in (1, 2, 3, 4):
+            rd = get_review_dates(y, q)
+            if rd.execution >= today:
+                return f"{y}Q{q}", rd
+    raise RuntimeError("找不到下一季審核")
+
+
+def latest_close_date(upto: dt.date, hol) -> dt.date:
+    """upto 當天或之前、TWSE 有資料的最近交易日（最多往回 10 天）。"""
+    d = prev_trading_day(upto, hol)
+    for _ in range(10):
+        try:
+            build_universe(d)
+            return d
+        except Exception:
+            d = prev_trading_day(d - dt.timedelta(days=1), hol)
+    raise RuntimeError("找不到可用收盤資料")
+
+
+def export(cutoff: dt.date | None = None) -> dict:
+    hol = load_holidays()
+    now = dt.datetime.now(TZ)
+    quarter, rd = current_review(now.date())
+    # 盤後 15:00 前用前一交易日
+    upto = now.date() if now.hour >= 15 else now.date() - dt.timedelta(days=1)
+    if cutoff is None:
+        cutoff = latest_close_date(min(rd.cutoff, upto), hol)
+    final = cutoff >= rd.cutoff
+    members = set(pd.read_csv(ANCHOR, dtype=str)["code"])
+
+    cfg = load_config()
+    uni = build_universe(cutoff)
+    res = apply_rules(uni, members, cfg)
+    excluded = {c for c, w in res.reasons.items() if w.startswith(("人工排除", "流通率"))}
+    elig = uni[~uni.code.isin(excluded)].reset_index(drop=True)
+    elig["rank"] = range(1, len(elig) + 1)
+    name = dict(zip(uni.code, uni.name))
+    lead = {c for v in LEAD_009816.values() for c in v}
+    prev_res = set(PREV_RESERVE.get(quarter, []))
+
+    rows = []
+    for _, r in elig[(elig["rank"] >= 25) & (elig["rank"] <= 75)].iterrows():
+        c = r.code
+        rows.append({
+            "rank": int(r["rank"]), "code": c, "name": r["name"], "close": r.close,
+            "mcap": round(r.full_mcap / 1e8), "member": c in members,
+            "tag": "add" if c in res.adds else "delete" if c in res.deletes else "reserve" if c in res.reserve else "",
+            "prev_reserve": c in prev_res, "lead_009816": c in lead,
+        })
+    for c in res.deletes:  # 排名外的刪除也列入
+        if c not in {x["code"] for x in rows}:
+            rr = elig[elig.code == c]
+            rows.append({"rank": int(rr["rank"].iloc[0]) if len(rr) else None, "code": c, "name": name.get(c, c),
+                         "close": None, "mcap": None, "member": True, "tag": "delete",
+                         "prev_reserve": False, "lead_009816": False})
+
+    def item(c):
+        return {"code": c, "name": name.get(c, c), "reason": res.reasons.get(c, "")}
+
+    prediction = {
+        "generated_at": now.isoformat(timespec="minutes"),
+        "quarter": quarter, "data_date": cutoff.isoformat(), "final": final,
+        "dates": {k: getattr(rd, k).isoformat() for k in ("cutoff", "announce", "execution", "effective")},
+        "adds": [item(c) for c in res.adds], "deletes": [item(c) for c in res.deletes],
+        "reserve": [item(c) for c in res.reserve], "table": rows,
+        "lead_009816": [{"date": d, "stocks": [{"code": c, "name": name.get(c, c)} for c in v]} for d, v in LEAD_009816.items()],
+    }
+
+    # 事件研究
+    es = pd.read_csv(ROOT / "reports" / "event_study_adds.csv", dtype={"code": str})
+    paths = [eval(p, {"nan": float("nan")}) for p in es.path]
+    al = pd.DataFrame([dict(zip(range(-len(p) + 1, 1), p)) for p in paths])
+    def summary(df):
+        return {"n": len(df), "gap": df.gap_open.mean(), "exec": df.excess_exec.mean(),
+                "exec_median": df.excess_exec.median(), "win": float((df.excess_exec > 0).mean()),
+                "from_next_open": df.excess_from_next_open.mean()}
+    event = {
+        "summary": {"all": summary(es), "pre2020": summary(es[es.quarter < "2020"]), "post2020": summary(es[es.quarter >= "2020"])},
+        "avg_path": [{"t": int(k), "v": float(v)} for k, v in al.mean().sort_index().items()],
+        "items": es.drop(columns="path").to_dict(orient="records"),
+    }
+
+    ann = pd.read_csv(ROOT / "data" / "announcements.csv", dtype=str)
+    history = [
+        {"quarter": q, "adds": g[g.action == "add"].name.tolist(), "deletes": g[g.action == "delete"].name.tolist()}
+        for q, g in sorted(ann.groupby("quarter"), reverse=True)
+    ]
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    for fn, obj in [("prediction.json", prediction), ("event_study.json", event), ("history.json", history)]:
+        (OUT / fn).write_text(json.dumps(obj, ensure_ascii=False, indent=1, default=float).replace("NaN", "null"), encoding="utf-8")
+    return prediction
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cutoff")
+    a = ap.parse_args(argv)
+    p = export(dt.date.fromisoformat(a.cutoff) if a.cutoff else None)
+    print(f"{p['quarter']} 資料日 {p['data_date']}（{'定案' if p['final'] else '暫定'}）納入 {[x['name'] for x in p['adds']]} 刪除 {[x['name'] for x in p['deletes']]}")
+
+
+if __name__ == "__main__":
+    main()

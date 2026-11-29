@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣50 季審觀測</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#e4e3de;--accent:#2563eb;
+--add:#16794c;--add-bg:#e5f4e4;--del:#b42318;--del-bg:#fbebeb;--res:#9a6700;--res-bg:#f9eeda;--lead:#6941c6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1f1f1d;--text:#ecebe6;--muted:#a3a29b;--line:#34332f;--accent:#60a5fa;
+--add:#4ade80;--add-bg:#14301f;--del:#f87171;--del-bg:#3a1a1a;--res:#fbbf24;--res-bg:#3a2e12;--lead:#a78bfa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 12px}
+.sub{color:var(--muted);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85rem;font-weight:600}
+.add{color:var(--add);background:var(--add-bg)}.delete{color:var(--del);background:var(--del-bg)}.reserve{color:var(--res);background:var(--res-bg)}
+.big{font-size:1.35rem;font-weight:700}
+.timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px}
+.step.done{opacity:.55}.step.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.step b{display:block}.step small{color:var(--muted)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card)}
+td.num,th.num{text-align:right}
+tr.cut td{border-top:2px dashed var(--muted)}
+.dot{color:var(--lead);font-weight:700}
+.reason{color:var(--muted);font-size:.85rem}
+.warn{font-size:.85rem;color:var(--muted);border-left:3px solid var(--res);padding-left:10px}
+details summary{cursor:pointer;color:var(--accent)}
+.hist li{margin:4px 0}
+canvas{max-height:320px}
+</style>
+</head>
+<body>
+<main>
+  <h1>台灣50（0050）季審觀測</h1>
+  <div class="sub" id="meta">載入中…</div>
+
+  <section class="card">
+    <h2>本季時程</h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <section class="card">
+    <h2>預測結果 <span class="sub" id="status"></span></h2>
+    <div class="grid">
+      <div><div class="sub">納入</div><div id="adds"></div></div>
+      <div><div class="sub">刪除</div><div id="deletes"></div></div>
+      <div><div class="sub">候補</div><div id="reserve"></div></div>
+    </div>
+    <p class="warn">依富時臺灣指數規則以「收盤價 × 最新發行股數」重建；流通率、流動性、處置股尚未納入。非投資建議。</p>
+  </section>
+
+  <section class="card">
+    <h2>009816 領先指標</h2>
+    <div id="lead"></div>
+  </section>
+
+  <section class="card">
+    <h2>排名關鍵區（第 25–75 名）</h2>
+    <div class="sub">虛線：第 40 名（非成分股納入門檻）、第 60 名（成分股刪除門檻 ≥ 61）</div>
+    <div class="tw"><table id="rank"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>歷史統計：納入股 公告 → 執行日</h2>
+    <div class="grid" id="es-sum"></div>
+    <canvas id="es-chart" aria-label="平均超額報酬路徑"></canvas>
+    <p class="warn">相對 0050 的超額報酬（未含息）。T = 執行日，T-1 = 執行日前一交易日。樣本為 2013–2026 歷次納入股。</p>
+  </section>
+
+  <section class="card">
+    <h2>歷次成分股異動</h2>
+    <details><summary>展開 2013–2026</summary><ul class="hist" id="hist"></ul></details>
+  </section>
+</main>
+<script>
+const pct = v => v == null ? "—" : (v * 100).toFixed(1) + "%";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "—" : Number(n).toLocaleString("zh-TW");
+const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+
+function list(el, items, cls) {
+  document.getElementById(el).innerHTML = items.length
+    ? items.map(x => `<div style="margin:6px 0"><span class="pill ${cls}">${esc(x.name)} ${esc(x.code)}</span><div class="reason">${esc(x.reason)}</div></div>`).join("")
+    : `<div class="sub">（無）</div>`;
+}
+
+async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"}); return r.json(); }
+
+(async () => {
+  const [p, es, hist] = await Promise.all([load("prediction.json"), load("event_study.json"), load("history.json")]);
+  document.getElementById("meta").textContent = `${p.quarter}・資料日 ${p.data_date}・更新 ${p.generated_at.replace("T", " ").slice(0, 16)}`;
+  document.getElementById("status").innerHTML = p.final ? `<span class="pill add">截止日資料・定案</span>` : `<span class="pill reserve">截止日前・暫定</span>`;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const steps = [["cutoff", "資料截止", "收盤價定排名"], ["announce", "公告（開獎）", "盤後公布"], ["execution", "執行", "尾盤集合競價調倉"], ["effective", "生效", "正式計入指數"]];
+  let nextSet = false;
+  document.getElementById("timeline").innerHTML = steps.map(([k, t, d]) => {
+    const v = p.dates[k]; let c = "";
+    if (v < today) c = "done"; else if (!nextSet) { c = "next"; nextSet = true; }
+    const days = Math.round((new Date(v) - new Date(today)) / 864e5);
+    return `<div class="step ${c}"><small>${t}</small><b>${v.slice(5).replace("-", "/")}</b><small>${d}${days > 0 ? `・${days} 天後` : days === 0 ? "・今天" : ""}</small></div>`;
+  }).join("");
+
+  list("adds", p.adds, "add"); list("deletes", p.deletes, "delete"); list("reserve", p.reserve, "reserve");
+
+  const rankOf = Object.fromEntries(p.table.map(r => [r.code, r.rank]));
+  document.getElementById("lead").innerHTML = p.lead_009816.map(g =>
+    `<div><span class="sub">${g.date} 新納入：</span>${g.stocks.map(s => `<span class="pill" style="color:var(--lead)">${esc(s.name)}（0050 排名 ${rankOf[s.code] ?? "—"}）</span>`).join(" ")}</div>`).join("") +
+    `<div class="sub" style="margin-top:8px">009816 換股比 0050 早約一個月，但兩者規則不同，納入 009816 不代表會進 0050。</div>`;
+
+  const tagTxt = {add: "納入", delete: "刪除", reserve: "候補"};
+  const rows = [...p.table].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+  document.getElementById("rank").innerHTML =
+    `<tr><th class="num">排名</th><th>代號</th><th>名稱</th><th class="num">收盤</th><th class="num">總市值(億)</th><th>成分股</th><th>預測</th><th>上季候補</th><th>009816</th></tr>` +
+    rows.map(r => `<tr class="${r.rank === 41 || r.rank === 61 ? "cut" : ""}"><td class="num">${r.rank ?? "—"}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td>
+      <td class="num">${r.close == null ? "—" : r.close.toFixed(2)}</td><td class="num">${fmt(r.mcap)}</td><td>${r.member ? "●" : ""}</td>
+      <td>${r.tag ? `<span class="pill ${r.tag}">${tagTxt[r.tag]}</span>` : ""}</td><td>${r.prev_reserve ? "●" : ""}</td><td class="dot">${r.lead_009816 ? "●" : ""}</td></tr>`).join("");
+
+  const s = es.summary;
+  const box = (t, o) => `<div class="step"><small>${t}（${o.n} 檔）</small><div class="big">${pct(o.exec)}</div>
+    <small>中位數 ${pct(o.exec_median)}・勝率 ${pct(o.win)}<br>次日開盤買進 ${pct(o.from_next_open)}・跳空 ${pct(o.gap)}</small></div>`;
+  document.getElementById("es-sum").innerHTML = box("全部", s.all) + box("2013–2019", s.pre2020) + box("2020–2026", s.post2020);
+
+  new Chart(document.getElementById("es-chart"), {
+    type: "line",
+    data: {labels: es.avg_path.map(x => x.t === 0 ? "T" : "T" + x.t),
+      datasets: [{label: "平均超額報酬", data: es.avg_path.map(x => +(x.v * 100).toFixed(2)), borderColor: css("--accent"), backgroundColor: css("--accent"), tension: .25, pointRadius: 3}]},
+    options: {plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => c.parsed.y + "%"}}},
+      scales: {y: {ticks: {callback: v => v + "%", color: css("--muted")}, grid: {color: css("--line")}}, x: {ticks: {color: css("--muted")}, grid: {display: false}}}}
+  });
+
+  document.getElementById("hist").innerHTML = hist.map(h =>
+    `<li><b>${h.quarter}</b>　<span style="color:var(--add)">＋${h.adds.map(esc).join("、")}</span>　<span style="color:var(--del)">－${h.deletes.map(esc).join("、")}</span></li>`).join("");
+})().catch(e => { document.getElementById("meta").textContent = "資料載入失敗：" + e; });
+</script>
+</body>
+</html>
