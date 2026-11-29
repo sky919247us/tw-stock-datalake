@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-29T15:03+08:00",
+ "generated_at": "2026-11-29T18:56+08:00",
  "quarter": "2026Q4",
  "data_date": "2026-11-23",
  "final": true,
@@ -60,7 +60,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 26,
@@ -71,7 +72,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 27,
@@ -82,7 +84,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 28,
@@ -93,7 +96,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 29,
@@ -104,7 +108,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": "處置中（至 2026-11-30）"
   },
   {
    "rank": 30,
@@ -115,7 +120,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 31,
@@ -126,7 +132,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 32,
@@ -137,7 +144,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 33,
@@ -148,7 +156,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 34,
@@ -159,7 +168,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 35,
@@ -170,7 +180,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 36,
@@ -181,7 +192,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 37,
@@ -192,7 +204,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 38,
@@ -203,7 +216,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 39,
@@ -214,7 +228,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 40,
@@ -225,7 +240,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 41,
@@ -236,7 +252,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 42,
@@ -247,7 +264,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 43,
@@ -258,7 +276,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 44,
@@ -269,7 +288,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 45,
@@ -280,7 +300,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 46,
@@ -291,7 +312,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 47,
@@ -302,7 +324,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 48,
@@ -313,7 +336,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 49,
@@ -324,7 +348,8 @@
    "member": false,
    "tag": "add",
    "prev_reserve": true,
-   "lead_009816": true
+   "lead_009816": true,
+   "flag": ""
   },
   {
    "rank": 50,
@@ -335,7 +360,8 @@
    "member": false,
    "tag": "reserve",
    "prev_reserve": true,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 51,
@@ -346,7 +372,8 @@
    "member": false,
    "tag": "reserve",
    "prev_reserve": false,
-   "lead_009816": true
+   "lead_009816": true,
+   "flag": ""
   },
   {
    "rank": 52,
@@ -357,7 +384,8 @@
    "member": false,
    "tag": "reserve",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 53,
@@ -368,7 +396,8 @@
    "member": false,
    "tag": "reserve",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 54,
@@ -379,7 +408,8 @@
    "member": true,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 55,
@@ -390,7 +420,8 @@
    "member": false,
    "tag": "reserve",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 56,
@@ -401,7 +432,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": true,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 57,
@@ -412,7 +444,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 58,
@@ -423,7 +456,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 59,
@@ -434,7 +468,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": true,
-   "lead_009816": true
+   "lead_009816": true,
+   "flag": ""
   },
   {
    "rank": 60,
@@ -445,7 +480,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": true,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 61,
@@ -456,7 +492,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 62,
@@ -467,7 +504,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 63,
@@ -478,7 +516,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 64,
@@ -489,7 +528,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 65,
@@ -500,7 +540,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 66,
@@ -511,7 +552,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 67,
@@ -522,7 +564,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 68,
@@ -533,7 +576,8 @@
    "member": true,
    "tag": "delete",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 69,
@@ -544,7 +588,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 70,
@@ -555,7 +600,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 71,
@@ -566,7 +612,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 72,
@@ -577,7 +624,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 73,
@@ -588,7 +636,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 74,
@@ -599,7 +648,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   },
   {
    "rank": 75,
@@ -610,7 +660,8 @@
    "member": false,
    "tag": "",
    "prev_reserve": false,
-   "lead_009816": false
+   "lead_009816": false,
+   "flag": ""
   }
  ],
  "lead_009816": [
@@ -676,8 +727,8 @@
   "final": false,
   "dates": {
    "cutoff": "2027-01-29",
-   "base": "2027-02-09",
-   "effective": "2027-02-16"
+   "base": "2027-02-18",
+   "effective": "2027-02-25"
   },
   "adds": [
    {
@@ -693,14 +744,14 @@
   ],
   "deletes": [
    {
-    "code": "1326",
-    "name": "台化",
-    "reason": "合格股市值排名 51，跌出前 50"
-   },
-   {
     "code": "3189",
     "name": "景碩",
     "reason": "合格股市值排名 56，跌出前 50"
+   },
+   {
+    "code": "1326",
+    "name": "台化",
+    "reason": "合格股市值排名 51，跌出前 50"
    }
   ],
   "timing": [
@@ -715,22 +766,22 @@
    {
     "phase": "截止後首日 → 生效日前 2 日",
     "start": "2027-02-01",
-    "end": "2027-02-12",
+    "end": "2027-02-23",
     "action": "buy",
     "label": "買入參考區間",
     "note": "截止日收盤即可依規則算出名單（回測命中率高）。截止日收盤→生效日平均 +6.7%、中位數 +7.7%、勝率 67%（15 檔，樣本少）。"
    },
    {
     "phase": "生效日前 1 日 → 生效日",
-    "start": "2027-02-15",
-    "end": "2027-02-16",
+    "start": "2027-02-24",
+    "end": "2027-02-25",
     "action": "sell",
     "label": "賣出參考區間",
     "note": "平均路徑（以基準日為起點）：T-1 +3.6%、T +2.1%；ETF 在生效日收盤換股。"
    },
    {
     "phase": "生效後",
-    "start": "2027-02-17",
+    "start": "2027-02-26",
     "end": null,
     "action": "avoid",
     "label": "不建議續抱（統計）",

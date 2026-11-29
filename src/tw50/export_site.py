@@ -111,6 +111,13 @@ def export(cutoff: dt.date | None = None) -> dict:
     lead = {c for v in lead_map.values() for c in v}
     prev_res = set(PREV_RESERVE.get(quarter, []))
 
+    try:
+        from .flags import disposition
+        disp = {c: v for c, v in disposition(now.date()).items() if v["active"]}
+    except Exception:  # 抓不到不影響預測
+        disp = {}
+    disp_txt = lambda c: f"處置中（至 {disp[c]['end']}）" if c in disp else ""
+
     rows = []
     for _, r in elig[(elig["rank"] >= 25) & (elig["rank"] <= 75)].iterrows():
         c = r.code
@@ -118,7 +125,7 @@ def export(cutoff: dt.date | None = None) -> dict:
             "rank": int(r["rank"]), "code": c, "name": r["name"], "close": r.close,
             "mcap": round(r.full_mcap / 1e8), "member": c in members,
             "tag": "add" if c in res.adds else "delete" if c in res.deletes else "reserve" if c in res.reserve else "",
-            "prev_reserve": c in prev_res, "lead_009816": c in lead,
+            "prev_reserve": c in prev_res, "lead_009816": c in lead, "flag": disp_txt(c),
         })
     for c in res.deletes:  # 排名外的刪除也列入
         if c not in {x["code"] for x in rows}:
@@ -128,7 +135,10 @@ def export(cutoff: dt.date | None = None) -> dict:
                          "prev_reserve": False, "lead_009816": False})
 
     def item(c):
-        return {"code": c, "name": name.get(c, c), "reason": res.reasons.get(c, "")}
+        why = res.reasons.get(c, "")
+        if c in disp:
+            why += f"；⚠️ {disp_txt(c)}，若被納入，生效日將延到解除處置後（規則 3.4.1）"
+        return {"code": c, "name": name.get(c, c), "reason": why}
 
     prediction = {
         "generated_at": now.isoformat(timespec="minutes"),

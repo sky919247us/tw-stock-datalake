@@ -17,6 +17,7 @@ import json
 import sys
 import time
 
+from . import quality
 from .sources import DATASETS
 from .store import open_store, to_parquet_bytes
 
@@ -27,7 +28,8 @@ def key(ds, d):
     return f"{ds}/year={d.year}/{d.isoformat()}.parquet"
 
 
-def run_day(store, d: dt.date, datasets, force=False) -> dict:
+def run_day(store, d: dt.date, datasets, force=False, check_quality=False, warnings=None) -> dict:
+    warnings = [] if warnings is None else warnings
     out = {}
     for ds in datasets:
         if not force and (store.exists(key(ds, d)) or store.exists(f"{ds}/_empty/{d.isoformat()}")):
@@ -43,6 +45,11 @@ def run_day(store, d: dt.date, datasets, force=False) -> dict:
             store.put(f"{ds}/_empty/{d.isoformat()}", b"")
             out[ds] = "empty"
         else:
+            if check_quality:
+                try:
+                    warnings.extend(quality.check(store, key, ds, d, df))
+                except Exception as e:
+                    warnings.append(f"{ds} 品質檢查本身出錯：{e}")
             store.put(key(ds, d), to_parquet_bytes(df))
             out[ds] = len(df)
     return out
@@ -82,12 +89,12 @@ def main(argv=None):
         print("指定日期是週末，沒有資料可抓", file=sys.stderr)
         sys.exit(1)
 
-    t0, errors, last_ok = time.time(), 0, None
+    t0, errors, last_ok, warns = time.time(), 0, None, []
     for d in days:
         if (time.time() - t0) / 60 > a.max_minutes:
             print(f"到達時間上限，停在 {d}（下次從這裡繼續）")
             break
-        r = run_day(store, d, datasets, a.force)
+        r = run_day(store, d, datasets, a.force, check_quality=not a.backfill, warnings=warns)
         if a.backfill and not any(str(v).startswith("error") for v in r.values()):
             store.put(cursor_key, (d + dt.timedelta(days=1)).isoformat().encode())
         print(d, r, flush=True)
@@ -99,6 +106,17 @@ def main(argv=None):
         store.put("_status/latest.json", json.dumps(
             {"date": last_ok[0].isoformat(), "rows": last_ok[1],
              "updated_at": dt.datetime.now(TZ).isoformat(timespec="seconds")}, ensure_ascii=False).encode("utf-8"))
+    if warns:
+        msg = "⚠️ 資料品質警示\n" + "\n".join(f"• {w}" for w in warns[:20])
+        print(msg)
+        store.put(f"_status/quality/{days[-1].isoformat()}.json", json.dumps(warns, ensure_ascii=False).encode("utf-8"))
+        try:
+            from pathlib import Path
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+            from push import send_all
+            send_all(msg)
+        except Exception as e:
+            print("品質警示推播失敗：", e)
     if errors:
         print(f"有 {errors} 個資料集抓取失敗", file=sys.stderr)
         sys.exit(1)

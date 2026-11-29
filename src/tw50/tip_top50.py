@@ -142,7 +142,7 @@ def members_before(review: str) -> set[str]:
 
 
 def event_study() -> pd.DataFrame:
-    """009816 納入股：截止日收盤 / 基準日收盤 → 生效日收盤 的超額報酬（相對 0050，未含息），
+    """009816 納入股：截止日收盤 / 基準日收盤 → 生效日收盤 的超額報酬（相對 0050，含息還原），
     以及生效日前後每日路徑（T = 生效日，ETF 於當日收盤換股）。"""
     from .event_study import window
     hol = load_holidays()

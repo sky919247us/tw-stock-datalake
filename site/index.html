@@ -78,7 +78,7 @@ canvas{max-height:320px}
   <section class="card">
     <h2>0050 買賣時機參考（納入股）</h2>
     <div class="timeline" id="timing"></div>
-    <p class="warn">依歷史統計（2013–2026 共 60 檔納入股，相對 0050、未含息）推算本季日期，只是平均值，個股差異很大，非投資建議。被刪除股票沒有對應統計。</p>
+    <p class="warn">依歷史統計（2013–2026 共 61 檔納入股，相對 0050、含息還原）推算本季日期，只是平均值，個股差異很大，非投資建議。被刪除股票沒有對應統計。</p>
   </section>
 
   <section class="card" id="tip-sec">
@@ -113,7 +113,7 @@ canvas{max-height:320px}
     <h2>0050 歷史統計：納入股 公告 → 執行日</h2>
     <div class="grid" id="es-sum"></div>
     <canvas id="es-chart" aria-label="平均超額報酬路徑"></canvas>
-    <p class="warn">相對 0050 的超額報酬（未含息）。T = 執行日，T-1 = 執行日前一交易日。樣本為 2013–2026 歷次納入股。</p>
+    <p class="warn">相對 0050 的超額報酬（含息還原）。T = 執行日，T-1 = 執行日前一交易日。樣本為 2013–2026 歷次納入股。</p>
   </section>
 
   <section class="card">
@@ -210,10 +210,10 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
   const tagTxt = {add: "納入", delete: "刪除", reserve: "候補"};
   const rows = [...p.table].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
   document.getElementById("rank").innerHTML =
-    `<tr><th class="num">排名</th><th>代號</th><th>名稱</th><th class="num">收盤</th><th class="num">總市值(億)</th><th>成分股</th><th>預測</th><th>上季候補</th><th>009816</th></tr>` +
+    `<tr><th class="num">排名</th><th>代號</th><th>名稱</th><th class="num">收盤</th><th class="num">總市值(億)</th><th>成分股</th><th>預測</th><th>上季候補</th><th>009816</th><th>狀態</th></tr>` +
     rows.map(r => `<tr class="${r.rank === 41 || r.rank === 61 ? "cut" : ""}"><td class="num">${r.rank ?? "—"}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td>
       <td class="num">${r.close == null ? "—" : r.close.toFixed(2)}</td><td class="num">${fmt(r.mcap)}</td><td>${r.member ? "●" : ""}</td>
-      <td>${r.tag ? `<span class="pill ${r.tag}">${tagTxt[r.tag]}</span>` : ""}</td><td>${r.prev_reserve ? "●" : ""}</td><td class="dot">${r.lead_009816 ? "●" : ""}</td></tr>`).join("");
+      <td>${r.tag ? `<span class="pill ${r.tag}">${tagTxt[r.tag]}</span>` : ""}</td><td>${r.prev_reserve ? "●" : ""}</td><td class="dot">${r.lead_009816 ? "●" : ""}</td><td class="reason">${esc(r.flag || "")}</td></tr>`).join("");
 
   const s = es.summary;
   const box = (t, o) => `<div class="step"><small>${t}（${o.n} 檔）</small><div class="big">${pct(o.exec)}</div>
