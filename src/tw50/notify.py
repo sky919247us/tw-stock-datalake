@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 
-import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 TZ = dt.timezone(dt.timedelta(hours=8))
@@ -104,13 +103,11 @@ def _compose(p, reasons, timing, tip_lines, today):
 
 
 def send(text: str) -> None:
-    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if not token or not chat:
-        print("未設定 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID，略過發送：\n" + text)
-        return
-    r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                      json={"chat_id": chat, "text": text, "disable_web_page_preview": True}, timeout=30)
-    r.raise_for_status()
+    """Telegram + LINE（各自有設定才送），實作在 tools/push.py。"""
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    from push import send_all
+    send_all(text)
 
 
 def main(argv=None):
