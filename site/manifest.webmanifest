@@ -1,6 +1,6 @@
 {
-  "name": "台灣50 季審觀測",
-  "short_name": "季審觀測",
+  "name": "台股 ETF 換股雷達",
+  "short_name": "換股雷達",
   "description": "0050 與 009816 成分股季審預測、時程與歷史統計",
   "start_url": "./",
   "scope": "./",

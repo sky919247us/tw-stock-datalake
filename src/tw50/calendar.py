@@ -10,9 +10,22 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
+_HOL_CACHE: set[dt.date] | None = None
+
+
 def load_holidays() -> set[dt.date]:
-    cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
-    return {dt.date.fromisoformat(str(d)) for d in cfg.get("holidays", [])}
+    """config.yaml 手動清單 ∪ data/holidays.csv（證交所年度休市日表，由 tw50.holidays 產生）。"""
+    global _HOL_CACHE
+    if _HOL_CACHE is None:
+        cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+        hol = {dt.date.fromisoformat(str(d)) for d in cfg.get("holidays", [])}
+        p = ROOT / "data" / "holidays.csv"
+        if p.exists():
+            import csv
+            with p.open(encoding="utf-8") as f:
+                hol |= {dt.date.fromisoformat(r["date"]) for r in csv.DictReader(f)}
+        _HOL_CACHE = hol
+    return _HOL_CACHE
 
 
 def is_trading_day(d: dt.date, holidays: set[dt.date]) -> bool:
