@@ -95,7 +95,8 @@ def export(cutoff: dt.date | None = None) -> dict:
     if cutoff is None:
         cutoff = latest_close_date(min(rd.cutoff, upto), hol)
     final = cutoff >= rd.cutoff
-    members = set(pd.read_csv(ANCHOR, dtype=str)["code"])
+    latest = ROOT / "data" / "constituents" / "0050_latest.csv"   # 每日自動更新的實際持股
+    members = set(pd.read_csv(latest if latest.exists() else ANCHOR, dtype=str)["code"])
 
     cfg = load_config()
     uni = build_universe(cutoff)

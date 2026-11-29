@@ -186,7 +186,8 @@ def export_tip(now: dt.datetime) -> dict:
             break
         except Exception:
             data_date = prev_trading_day(data_date - dt.timedelta(days=1), hol)
-    members = members_before(review)
+    latest = ROOT / "data" / "constituents" / "009816_latest.csv"   # 每日自動更新的實際持股
+    members = set(pd.read_csv(latest, dtype=str).code) if latest.exists() else members_before(review)
     res = predict(data_date, members)
     uni, elig = res["uni"], res["elig"]
     name = dict(zip(uni.code, uni.name))

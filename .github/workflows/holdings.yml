@@ -1,0 +1,59 @@
+name: 成分股與休市日更新
+
+on:
+  schedule:
+    - cron: "0 0 * * 2-6"   # 台灣時間週二至週六 08:00（前一交易日的持股已更新）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write   # 用來觸發「更新網頁與通知」（GITHUB_TOKEN 推送的 commit 不會自動觸發其他 workflow）
+
+concurrency:
+  group: holdings
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONIOENCODING: utf-8
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      LINE_CHANNEL_TOKEN: ${{ secrets.LINE_CHANNEL_TOKEN }}
+      LINE_CHANNEL_ID: ${{ secrets.LINE_CHANNEL_ID }}
+      LINE_CHANNEL_SECRET: ${{ secrets.LINE_CHANNEL_SECRET }}
+      LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyyaml requests
+
+      - name: 抓兩檔 ETF 每日持股；有變動就對答案、推播、寫回公告紀錄
+        working-directory: src
+        run: python -m tw50.holdings --notify
+
+      - name: 更新證交所休市日表（今年＋明年）
+        working-directory: src
+        run: python -m tw50.holidays $(TZ=Asia/Taipei date +%Y) $(( $(TZ=Asia/Taipei date +%Y) + 1 ))
+
+      - name: 有變動就 commit（會觸發網頁重算）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then echo "無變動"; exit 0; fi
+          git commit -m "chore: 更新 ETF 持股／休市日 $(TZ=Asia/Taipei date +%F)"
+          git push
+          gh workflow run site.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: 失敗通知
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 tools/push.py "❌ 成分股更新失敗：${RUN_URL}"
