@@ -50,6 +50,13 @@ jobs:
         working-directory: src
         run: python -m datalake.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }}
 
+      - name: 驗證 DuckDB 能直接查 R2
+        if: github.event.schedule == '30 11 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
+        working-directory: src
+        run: |
+          pip install duckdb
+          python -m datalake.query "SELECT market, max(date)::DATE AS latest, count(DISTINCT date) AS days, count(*) AS rows FROM price GROUP BY 1"
+
       - name: 歷史回補（可續傳）
         if: github.event.schedule == '0 18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill')
         working-directory: src

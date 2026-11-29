@@ -72,6 +72,7 @@ canvas{max-height:320px}
       <div><div class="sub">刪除</div><div id="deletes"></div></div>
       <div><div class="sub">候補</div><div id="reserve"></div></div>
     </div>
+    <div id="flows" class="tw" style="margin-top:12px"></div>
     <p class="warn">依富時臺灣指數規則以「收盤價 × 最新發行股數」重建；流通率、流動性、處置股尚未納入。非投資建議。</p>
   </section>
 
@@ -90,6 +91,7 @@ canvas{max-height:320px}
       <div><div class="sub">預測刪除</div><div id="tip-deletes"></div></div>
       <div><div class="sub">回測命中（官方 vs 規則）</div><div id="tip-bt"></div></div>
     </div>
+    <div id="tip-flows" class="tw" style="margin-top:12px"></div>
     <h2 style="margin-top:18px">買賣時機參考（009816 納入股）</h2>
     <div class="timeline" id="tip-timing"></div>
     <div class="grid" id="tip-es" style="margin-top:12px"></div>
@@ -199,6 +201,19 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
     `<tr><th class="num">排名</th><th>代號</th><th>名稱</th><th class="num">發行市值(億)</th><th>成分股</th><th>預測</th></tr>` +
     tip.table.map(r => `<tr class="${r.rank === 51 ? "cut" : ""}"><td class="num">${r.rank}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td>
       <td class="num">${fmt(r.mcap)}</td><td>${r.member ? "●" : ""}</td><td>${r.tag ? `<span class="pill ${r.tag}">${tagT[r.tag]}</span>` : ""}</td></tr>`).join("");
+
+  const flowTable = (f, el) => {
+    const box = document.getElementById(el);
+    if (!f || f.error || !f.rows || !f.rows.length) { box.innerHTML = ""; return; }
+    const z = n => n == null || isNaN(n) ? "—" : Math.round(n / 1000).toLocaleString("zh-TW");
+    box.innerHTML = `<div class="sub" style="margin-bottom:4px">被動資金估算（${f.etfs.join(" + ")}；納入股以現有成分股持股比例中位數 ${(f.ownership_median * 100).toFixed(2)}% 推估，刪除股為實際持股）</div>
+      <table><tr><th>股票</th><th>方向</th><th class="num">估計張數</th><th class="num">區間（張）</th><th class="num">金額(億)</th><th class="num">20日均量(張)</th><th class="num">相當天數</th></tr>` +
+      f.rows.map(r => `<tr><td>${esc(r.name)} ${esc(r.code)}</td><td><span class="pill ${r.side === "buy" ? "add" : "delete"}">${r.side === "buy" ? "買進" : "賣出"}</span></td>
+        <td class="num">${z(r.shares)}</td><td class="num">${r.side === "buy" ? z(r.low) + "–" + z(r.high) : "—"}</td>
+        <td class="num">${r.amount ? (r.amount / 1e8).toFixed(1) : "—"}</td><td class="num">${z(r.avg_vol20)}</td>
+        <td class="num">${r.days == null ? "—" : r.days.toFixed(2)}</td></tr>`).join("") + `</table>`;
+  };
+  flowTable(p.flows, "flows"); flowTable(tip.flows, "tip-flows");
 
   list("adds", p.adds, "add"); list("deletes", p.deletes, "delete"); list("reserve", p.reserve, "reserve");
 

@@ -185,7 +185,21 @@ def export(cutoff: dt.date | None = None) -> dict:
 
     from .tip_top50 import export_tip
     tip = export_tip(now)
-    prediction["tip"] = {k: tip[k] for k in ("review", "data_date", "final", "dates", "adds", "deletes", "timing")}
+
+    # 被動資金買賣盤估算（第 8 項）
+    from .flows import estimate
+    price = dict(zip(uni.code, uni.close))
+    def flows(index, adds, deletes):
+        try:
+            f = estimate(index, adds, deletes, price, now.date())
+            for r in f["rows"]:
+                r["name"] = name.get(r["code"], r["code"])
+            return f
+        except Exception as e:
+            return {"error": str(e)}
+    prediction["flows"] = flows("0050", res.adds, res.deletes)
+    tip["flows"] = flows("009816", [x["code"] for x in tip["adds"]], [x["code"] for x in tip["deletes"]])
+    prediction["tip"] = {k: tip[k] for k in ("review", "data_date", "final", "dates", "adds", "deletes", "timing", "flows")}
 
     OUT.mkdir(parents=True, exist_ok=True)
     for fn, obj in [("prediction.json", prediction), ("event_study.json", event), ("history.json", history),

@@ -28,8 +28,10 @@ def fetch(etf: str) -> tuple[str, pd.DataFrame]:
     h = r.text
     m = re.search(r"資料日期[：:]\s*(\d{4})/(\d{2})/(\d{2})", h)
     date = f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
-    rows = re.findall(r'<td class="col05">(?:<a[^>]*>)?([^<(]+)\((\d{4,6})\.TW\)<', h)
-    df = pd.DataFrame([{"code": c, "name": n.strip()} for n, c in rows]).drop_duplicates("code")
+    rows = re.findall(r'<td class="col05">(?:<a[^>]*>)?([^<(]+)\((\d{4,6})\.TW\)</a>?</td>'
+                      r'\s*<td class="col06">([\d.,]+)</td>\s*<td class="col07">([\d,]+)</td>', h)
+    df = pd.DataFrame([{"code": c, "name": n.strip(), "weight": float(w.replace(",", "")) / 100,
+                        "held": float(q.replace(",", ""))} for n, c, w, q in rows]).drop_duplicates("code")
     if len(df) < 45:  # 防呆：解析失敗或頁面改版
         raise RuntimeError(f"{etf} 持股只解析到 {len(df)} 檔，可能頁面改版")
     return date, df
@@ -46,7 +48,7 @@ def update(etf: str) -> dict | None:
     a, b = (set(prev.code) if prev is not None else set()), set(df.code)
     if a == b:  # 沒變動就不寫檔，避免每天產生無意義的 commit
         return None
-    df.to_csv(latest, index=False, encoding="utf-8")
+    df[["code", "name"]].to_csv(latest, index=False, encoding="utf-8")
     meta.write_text(json.dumps({"date": date, "count": len(df)}, ensure_ascii=False), encoding="utf-8")
     if prev is None:
         return None

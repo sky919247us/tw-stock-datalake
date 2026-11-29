@@ -2,7 +2,7 @@
 name = "tw50-predictor"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["pandas", "pyyaml", "requests"]
+dependencies = ["pandas", "pyyaml", "requests", "pyarrow", "boto3", "duckdb", "pillow"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

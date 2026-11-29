@@ -1,6 +1,8 @@
-# tw-stock-datalake
+# tw-stock-datalake：台股 ETF 換股雷達
 
-台股全市場資料管線（TWSE／TPEx → Cloudflare R2），以及台灣50（0050）成分股調整預測器。
+台股全市場資料管線（TWSE／TPEx → Cloudflare R2），以及 0050、009816 成分股季審預測、時機參考與通知。
+
+網頁：https://sky919247us.github.io/tw-stock-datalake/
 
 > 本專案僅供研究，非投資建議。
 
@@ -22,11 +24,25 @@ pip install -e .   # 或 pip install pandas pyyaml requests pytest
 python -m pytest
 ```
 
-## 規劃中
+## 自動化（GitHub Actions）
 
-- 每日 GitHub Actions 抓 TWSE／TPEx 全市場資料 → Parquet → Cloudflare R2
-- DuckDB 查詢層
-- 流通率、流動性、處置股納入預測模型
+| workflow | 時間（台灣） | 內容 |
+|---|---|---|
+| 資料管線 | 平日 19:30／每天 02:00 | 抓當日全市場資料 → R2；續補 2013 年起歷史；品質檢查 |
+| 成分股與休市日更新 | 週二至週六 08:00 | 0050、009816 每日持股；變動時對答案、推播、寫回公告紀錄；休市日表 |
+| 更新網頁與通知 | 平日 18:30 | 重算預測、被動資金估算、部署網頁、Telegram／LINE |
+
+## 查詢資料（DuckDB）
+
+```bash
+python -m datalake.query "SELECT * FROM price WHERE code='2330' ORDER BY date DESC LIMIT 5"
+```
+需要環境變數 `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET`。view：`price`、`insti`、`valuation`、`shares`。
+
+## 待辦
+
+- 用 R2 歷史發行股數重跑 2013–2026 回測（等歷史回補完成）
+- 0050 流通率估算、全額交割股；009816 流動性篩選與財報四季獲利
 
 ## 已知限制
 
