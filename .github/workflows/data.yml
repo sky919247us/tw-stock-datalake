@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = 抓指定日（空白為今天）；backfill = 回補區間"
+        description: "daily = 抓指定日（空白 = 最近一個已收盤的平日）；backfill = 回補區間"
         type: choice
         options: [daily, backfill]
         default: daily
