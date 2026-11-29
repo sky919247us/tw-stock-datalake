@@ -1,0 +1,72 @@
+name: 資料管線（TWSE/TPEx → R2）
+
+on:
+  schedule:
+    - cron: "30 11 * * 1-5"   # 每日：台灣時間週一至週五 19:30 抓當天
+    - cron: "0 18 * * *"      # 回補：台灣時間每天 02:00，從游標續抓歷史資料（抓完後只會很快結束）
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily = 抓指定日（空白為今天）；backfill = 回補區間"
+        type: choice
+        options: [daily, backfill]
+        default: daily
+      date:
+        description: "daily 模式的日期 YYYY-MM-DD（可空白）"
+        required: false
+      start:
+        description: "backfill 起日"
+        default: "2013-01-01"
+      end:
+        description: "backfill 迄日（空白 = 昨天）"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: datalake-${{ github.event.schedule == '0 18 * * *' && 'backfill' || github.event.inputs.mode || 'daily' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PYTHONIOENCODING: utf-8
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow requests boto3
+
+      - name: 每日抓取
+        if: github.event.schedule == '30 11 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
+        working-directory: src
+        run: python -m datalake.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }}
+
+      - name: 歷史回補（可續傳）
+        if: github.event.schedule == '0 18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill')
+        working-directory: src
+        run: |
+          END="${{ inputs.end }}"
+          [ -z "$END" ] && END=$(TZ=Asia/Taipei date -d yesterday +%F)
+          python -m datalake.daily --backfill "${{ inputs.start || '2013-01-01' }}" "$END" --resume --max-minutes 330
+
+      - name: 失敗通知
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=❌ 資料管線失敗：${RUN_URL}" > /dev/null
+          fi

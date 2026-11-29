@@ -1,0 +1,99 @@
+"""每日抓取 → Parquet → R2。
+  python -m datalake.daily                         # 最近一個交易日
+  python -m datalake.daily --date 2026-11-27
+  python -m datalake.daily --backfill 2013-01-01 2013-12-31 --max-minutes 340
+  python -m datalake.daily --local ../lake ...     # 寫到本機資料夾（測試）
+物件路徑：
+  {dataset}/year=YYYY/YYYY-MM-DD.parquet
+  {dataset}/_empty/YYYY-MM-DD        （休市或無資料，避免重抓）
+  raw/{dataset}/YYYY/YYYY-MM-DD.json.gz（原始回應，可重建）
+  _status/latest.json                （最後成功日期與筆數）"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import gzip
+import json
+import sys
+import time
+
+from .sources import DATASETS
+from .store import open_store, to_parquet_bytes
+
+TZ = dt.timezone(dt.timedelta(hours=8))
+
+
+def key(ds, d):
+    return f"{ds}/year={d.year}/{d.isoformat()}.parquet"
+
+
+def run_day(store, d: dt.date, datasets, force=False) -> dict:
+    out = {}
+    for ds in datasets:
+        if not force and (store.exists(key(ds, d)) or store.exists(f"{ds}/_empty/{d.isoformat()}")):
+            out[ds] = "skip"
+            continue
+        try:
+            df, raw = DATASETS[ds](d)
+        except Exception as e:  # 單一資料集失敗不影響其他
+            out[ds] = f"error: {e}"
+            continue
+        store.put(f"raw/{ds}/{d.year}/{d.isoformat()}.json.gz", gzip.compress(raw.encode("utf-8")))
+        if df is None:
+            store.put(f"{ds}/_empty/{d.isoformat()}", b"")
+            out[ds] = "empty"
+        else:
+            store.put(key(ds, d), to_parquet_bytes(df))
+            out[ds] = len(df)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--date")
+    ap.add_argument("--backfill", nargs=2, metavar=("START", "END"))
+    ap.add_argument("--datasets", default=",".join(DATASETS))
+    ap.add_argument("--local", help="寫入本機資料夾而非 R2")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--resume", action="store_true", help="回補時從 _status/backfill_cursor.txt 繼續")
+    ap.add_argument("--max-minutes", type=float, default=330, help="回補時超過此時間就停（GitHub job 上限 6 小時）")
+    a = ap.parse_args(argv)
+    store = open_store(a.local)
+    datasets = [x for x in a.datasets.split(",") if x]
+
+    cursor_key = "_status/backfill_cursor.txt"
+    if a.backfill:
+        d0, d1 = (dt.date.fromisoformat(x) for x in a.backfill)
+        if a.resume and store.exists(cursor_key):
+            d0 = max(d0, dt.date.fromisoformat(store.get(cursor_key).decode().strip()))
+            print("從游標繼續：", d0)
+        days = [d0 + dt.timedelta(days=i) for i in range((d1 - d0).days + 1)]
+    else:
+        today = dt.datetime.now(TZ).date()
+        days = [dt.date.fromisoformat(a.date) if a.date else today]
+    days = [d for d in days if d.weekday() < 5]
+
+    t0, errors, last_ok = time.time(), 0, None
+    for d in days:
+        if (time.time() - t0) / 60 > a.max_minutes:
+            print(f"到達時間上限，停在 {d}（下次從這裡繼續）")
+            break
+        r = run_day(store, d, datasets, a.force)
+        if a.backfill and not any(str(v).startswith("error") for v in r.values()):
+            store.put(cursor_key, (d + dt.timedelta(days=1)).isoformat().encode())
+        print(d, r, flush=True)
+        errors += sum(1 for v in r.values() if isinstance(v, str) and v.startswith("error"))
+        if any(isinstance(v, int) for v in r.values()):
+            last_ok = (d, r)
+
+    if last_ok and not a.backfill:
+        store.put("_status/latest.json", json.dumps(
+            {"date": last_ok[0].isoformat(), "rows": last_ok[1],
+             "updated_at": dt.datetime.now(TZ).isoformat(timespec="seconds")}, ensure_ascii=False).encode("utf-8"))
+    if errors:
+        print(f"有 {errors} 個資料集抓取失敗", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
