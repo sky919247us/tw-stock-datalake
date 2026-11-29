@@ -69,9 +69,18 @@ def main(argv=None):
             print("從游標繼續：", d0)
         days = [d0 + dt.timedelta(days=i) for i in range((d1 - d0).days + 1)]
     else:
-        today = dt.datetime.now(TZ).date()
-        days = [dt.date.fromisoformat(a.date) if a.date else today]
+        if a.date:
+            days = [dt.date.fromisoformat(a.date)]
+        else:  # 沒指定日期：17:00 前或週末 → 用最近一個已收盤的平日
+            now = dt.datetime.now(TZ)
+            d = now.date() if now.hour >= 17 else now.date() - dt.timedelta(days=1)
+            while d.weekday() >= 5:
+                d -= dt.timedelta(days=1)
+            days = [d]
     days = [d for d in days if d.weekday() < 5]
+    if not days:
+        print("指定日期是週末，沒有資料可抓", file=sys.stderr)
+        sys.exit(1)
 
     t0, errors, last_ok = time.time(), 0, None
     for d in days:
@@ -93,6 +102,7 @@ def main(argv=None):
     if errors:
         print(f"有 {errors} 個資料集抓取失敗", file=sys.stderr)
         sys.exit(1)
+    print(f"完成：處理 {len(days)} 天，最後有資料的日期 {last_ok[0] if last_ok else '無'}")
 
 
 if __name__ == "__main__":
