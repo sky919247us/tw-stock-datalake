@@ -1,0 +1,10 @@
+[project]
+name = "tw50-predictor"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["pandas", "pyyaml", "requests"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["network: 需要 TWSE 資料（首次會連網，之後讀 data/raw 快取）"]
