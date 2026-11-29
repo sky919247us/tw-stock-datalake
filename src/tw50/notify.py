@@ -40,8 +40,41 @@ def build_message(p: dict, prev: dict | None, today: dt.date, extra: list[str] |
             reasons.append("⚠️ 預測名單有變動")
         if p["final"] and not prev.get("final"):
             reasons.append("截止日資料已定案")
+    tip = p.get("tip")
+    tip_lines = []
+    if tip:
+        td = tip["dates"]
+        if td["cutoff"] == today.isoformat():
+            reasons.append("009816：今天收盤為資料截止日")
+        if td["effective"] == today.isoformat():
+            reasons.append("009816：今天收盤換股（生效日）")
+        for t in tip.get("timing", []):
+            if t["start"] == today.isoformat() and t["action"] in ("buy", "sell"):
+                reasons.append(f"009816：今天進入「{t['label']}」（{t['start'][5:]}～{(t['end'] or '')[5:]}）")
+        ptip = (prev or {}).get("tip")
+        if ptip and ptip.get("review") == tip["review"]:
+            if ({x["code"] for x in ptip["adds"]}, {x["code"] for x in ptip["deletes"]}) != \
+               ({x["code"] for x in tip["adds"]}, {x["code"] for x in tip["deletes"]}):
+                reasons.append("⚠️ 009816 預測名單有變動")
+            if tip["final"] and not ptip.get("final"):
+                reasons.append("009816 截止日資料已定案")
+        cur = next((t for t in tip.get("timing", []) if t["start"] <= today.isoformat() <= (t["end"] or "9999")), None)
+        tip_lines = [
+            "",
+            f"🔷 009816 {tip['review']} 審核（{'定案' if tip['final'] else '暫定'}，資料日 {tip['data_date']}）",
+            f"納入：{names(tip['adds'])}",
+            f"刪除：{names(tip['deletes'])}",
+            f"截止 {td['cutoff'][5:]}／基準 {td['base'][5:]}／換股 {td['effective'][5:]}",
+            f"目前階段：{cur['label']}" if cur else "",
+        ]
     if not reasons:
         return None
+    msg = _compose(p, reasons, timing, tip_lines, today)
+    import re
+    return re.sub(r"\n{3,}", "\n\n", msg).strip()
+
+
+def _compose(p, reasons, timing, tip_lines, today):
     site = os.environ.get("SITE_URL", "")
     tl = []
     for t in timing:
@@ -52,7 +85,7 @@ def build_message(p: dict, prev: dict | None, today: dt.date, extra: list[str] |
     if cur:
         tl.append(f"說明：{cur['note']}")
     return "\n".join([
-        f"📊 台灣50 {p['quarter']} 季審",
+        f"📊 0050 {p['quarter']} 季審",
         *[f"• {r}" for r in reasons],
         "",
         f"納入：{names(p['adds'])}",
@@ -63,6 +96,7 @@ def build_message(p: dict, prev: dict | None, today: dt.date, extra: list[str] |
         "",
         "時機參考（歷史統計）：" if tl else "",
         *tl,
+        *tip_lines,
         "",
         site,
         "（規則重建，非投資建議）",

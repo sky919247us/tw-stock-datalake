@@ -72,6 +72,23 @@ canvas{max-height:320px}
     <p class="warn">依歷史統計（2013–2026 共 60 檔納入股，相對 0050、未含息）推算本季日期，只是平均值，個股差異很大，非投資建議。被刪除股票沒有對應統計。</p>
   </section>
 
+  <section class="card" id="tip-sec">
+    <h2>009816 季審觀測 <span class="sub" id="tip-status"></span></h2>
+    <div class="sub">追蹤「臺灣指數公司特選臺灣TOP 50指數」：上市非創新板、近四季獲利 &gt; 0、流動性合格，依發行市值取前 50，<b>無緩衝區</b>。</div>
+    <div class="timeline" id="tip-timeline" style="margin-top:10px"></div>
+    <div class="grid" style="margin-top:12px">
+      <div><div class="sub">預測納入</div><div id="tip-adds"></div></div>
+      <div><div class="sub">預測刪除</div><div id="tip-deletes"></div></div>
+      <div><div class="sub">回測命中（官方 vs 規則）</div><div id="tip-bt"></div></div>
+    </div>
+    <h2 style="margin-top:18px">買賣時機參考（009816 納入股）</h2>
+    <div class="timeline" id="tip-timing"></div>
+    <div class="grid" id="tip-es" style="margin-top:12px"></div>
+    <canvas id="tip-chart" aria-label="009816 納入股平均路徑"></canvas>
+    <details style="margin-top:12px"><summary>排名關鍵區（第 40–62 名）</summary><div class="tw"><table id="tip-rank"></table></div></details>
+    <p class="warn">樣本只有 2026 年 4 次審核、15 檔納入股，統計參考價值有限。「近四季獲利」以證交所本益比是否為「-」代理，2026/2 因此漏判南亞。非投資建議。</p>
+  </section>
+
   <section class="card">
     <h2>009816 領先指標</h2>
     <div id="lead"></div>
@@ -112,7 +129,7 @@ function list(el, items, cls) {
 async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"}); return r.json(); }
 
 (async () => {
-  const [p, es, hist] = await Promise.all([load("prediction.json"), load("event_study.json"), load("history.json")]);
+  const [p, es, hist, tip] = await Promise.all([load("prediction.json"), load("event_study.json"), load("history.json"), load("tip.json")]);
   document.getElementById("meta").textContent = `${p.quarter}・資料日 ${p.data_date}・更新 ${p.generated_at.replace("T", " ").slice(0, 16)}`;
   document.getElementById("status").innerHTML = p.final ? `<span class="pill add">截止日資料・定案</span>` : `<span class="pill reserve">截止日前・暫定</span>`;
 
@@ -134,6 +151,45 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
       <b>${md(t.start)}${t.end ? " – " + md(t.end) : " 起"}</b>
       <span class="pill ${actCls[t.action]}">${esc(t.label)}</span><span class="note">${esc(t.note)}</span></div>`;
   }).join("");
+
+  // ---- 009816 ----
+  const timingCards = ts => (ts || []).map(t => {
+    const active = t.start <= today && today <= (t.end || "9999");
+    return `<div class="step ${t.action} ${active ? "next" : ""}"><small>${esc(t.phase)}${active ? `<span class="now">目前</span>` : ""}</small>
+      <b>${md(t.start)}${t.end ? " – " + md(t.end) : " 起"}</b>
+      <span class="pill ${actCls[t.action]}">${esc(t.label)}</span><span class="note">${esc(t.note)}</span></div>`;
+  }).join("");
+  document.getElementById("tip-status").innerHTML = `${tip.review} 審核・資料日 ${tip.data_date}・` +
+    (tip.final ? `<span class="pill add">截止日資料・定案</span>` : `<span class="pill reserve">截止日前・暫定</span>`);
+  const tsteps = [["cutoff", "資料截止", "前月最後交易日收盤"], ["base", "審核基準日", "第 7 個交易日"], ["effective", "生效（換股）", "ETF 當日收盤換股"]];
+  let tn = false;
+  document.getElementById("tip-timeline").innerHTML = tsteps.map(([k, t, d]) => {
+    const v = tip.dates[k]; let c = "";
+    if (v < today) c = "done"; else if (!tn) { c = "next"; tn = true; }
+    const days = Math.round((new Date(v) - new Date(today)) / 864e5);
+    return `<div class="step ${c}"><small>${t}</small><b>${md(v)}</b><small>${d}${days > 0 ? `・${days} 天後` : days === 0 ? "・今天" : ""}</small></div>`;
+  }).join("");
+  list("tip-adds", tip.adds, "add"); list("tip-deletes", tip.deletes, "delete");
+  document.getElementById("tip-bt").innerHTML = tip.backtest.map(b => b.error ? `<div class="sub">${b.review}：資料不足</div>` :
+    `<div style="margin:4px 0"><b>${b.review}</b>　納入 ${b.add_hit}/${b.add_n}・刪除 ${b.del_hit}/${b.del_n}` +
+    (b.miss.length ? `<div class="reason">漏判 ${b.miss.map(esc).join("、")}；誤判 ${b.wrong.map(esc).join("、")}</div>` : "") + `</div>`).join("");
+  document.getElementById("tip-timing").innerHTML = timingCards(tip.timing);
+  const ts = tip.event.summary;
+  const tbox = (t, o) => `<div class="step"><small>${t}</small><div class="big">${pct(o.mean)}</div><small>中位數 ${pct(o.median)}・勝率 ${pct(o.win)}</small></div>`;
+  document.getElementById("tip-es").innerHTML = tbox(`截止日收盤 → 生效日（${tip.event.n} 檔）`, ts.cutoff_to_eff) +
+    tbox("審核基準日 → 生效日", ts.base_to_eff) + tbox("生效後 10 日", ts.eff_to_post);
+  new Chart(document.getElementById("tip-chart"), {
+    type: "line",
+    data: {labels: tip.event.path.map(x => x.t === 0 ? "T" : (x.t > 0 ? "T+" : "T") + x.t),
+      datasets: [{label: "平均超額報酬（基準日起算）", data: tip.event.path.map(x => +(x.v * 100).toFixed(2)), borderColor: css("--lead"), backgroundColor: css("--lead"), tension: .25, pointRadius: 3}]},
+    options: {plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => c.parsed.y + "%"}}},
+      scales: {y: {ticks: {callback: v => v + "%", color: css("--muted")}, grid: {color: css("--line")}}, x: {ticks: {color: css("--muted")}, grid: {display: false}}}}
+  });
+  const tagT = {add: "納入", delete: "刪除"};
+  document.getElementById("tip-rank").innerHTML =
+    `<tr><th class="num">排名</th><th>代號</th><th>名稱</th><th class="num">發行市值(億)</th><th>成分股</th><th>預測</th></tr>` +
+    tip.table.map(r => `<tr class="${r.rank === 51 ? "cut" : ""}"><td class="num">${r.rank}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td>
+      <td class="num">${fmt(r.mcap)}</td><td>${r.member ? "●" : ""}</td><td>${r.tag ? `<span class="pill ${r.tag}">${tagT[r.tag]}</span>` : ""}</td></tr>`).join("");
 
   list("adds", p.adds, "add"); list("deletes", p.deletes, "delete"); list("reserve", p.reserve, "reserve");
 

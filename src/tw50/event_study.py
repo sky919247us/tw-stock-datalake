@@ -44,7 +44,10 @@ def stock_month(code: str, year: int, month: int) -> pd.DataFrame:
 
 
 def window(code: str, start: dt.date, end: dt.date) -> pd.DataFrame:
-    months = {(start.year, start.month), (end.year, end.month)}
+    months, d = set(), start.replace(day=1)
+    while d <= end:
+        months.add((d.year, d.month))
+        d = (d + dt.timedelta(days=32)).replace(day=1)
     df = pd.concat([stock_month(code, y, m) for y, m in sorted(months)])
     return df[(df.date >= start) & (df.date <= end)].sort_values("date").reset_index(drop=True)
 

@@ -172,8 +172,13 @@ def export(cutoff: dt.date | None = None) -> dict:
             entry["lead"] = {"date": l.review_date.iloc[0], "adds": pairs(l, "add"), "deletes": pairs(l, "delete")}
         history.append(entry)
 
+    from .tip_top50 import export_tip
+    tip = export_tip(now)
+    prediction["tip"] = {k: tip[k] for k in ("review", "data_date", "final", "dates", "adds", "deletes", "timing")}
+
     OUT.mkdir(parents=True, exist_ok=True)
-    for fn, obj in [("prediction.json", prediction), ("event_study.json", event), ("history.json", history)]:
+    for fn, obj in [("prediction.json", prediction), ("event_study.json", event), ("history.json", history),
+                    ("tip.json", tip)]:
         (OUT / fn).write_text(json.dumps(obj, ensure_ascii=False, indent=1, default=float).replace("NaN", "null"), encoding="utf-8")
     return prediction
 
