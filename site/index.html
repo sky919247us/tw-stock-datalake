@@ -40,6 +40,10 @@ tr.cut td{border-top:2px dashed var(--muted)}
 details summary{cursor:pointer;color:var(--accent)}
 .hist li{margin:4px 0}
 canvas{max-height:320px}
+#cmp td{white-space:normal;vertical-align:top;min-width:140px}
+#cmp .pill{margin:2px 2px 2px 0;font-weight:500}
+.hit{outline:2px solid currentColor;outline-offset:-1px}
+.lbl{font-size:.75rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -87,8 +91,10 @@ canvas{max-height:320px}
   </section>
 
   <section class="card">
-    <h2>歷次成分股異動</h2>
-    <details><summary>展開 2013–2026</summary><ul class="hist" id="hist"></ul></details>
+    <h2>歷次成分股異動：0050 vs 009816</h2>
+    <div class="sub">009816 約早一個月換股，並列在對應的 0050 季別。<span class="hit">粗框</span>＝同一季兩邊都納入（或都刪除）。</div>
+    <div class="tw"><table id="cmp"></table></div>
+    <details style="margin-top:12px"><summary>更早的 0050 異動（009816 成立前）</summary><ul class="hist" id="hist"></ul></details>
   </section>
 </main>
 <script>
@@ -157,8 +163,23 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
       scales: {y: {ticks: {callback: v => v + "%", color: css("--muted")}, grid: {color: css("--line")}}, x: {ticks: {color: css("--muted")}, grid: {display: false}}}}
   });
 
-  document.getElementById("hist").innerHTML = hist.map(h =>
-    `<li><b>${h.quarter}</b>　<span style="color:var(--add)">＋${h.adds.map(esc).join("、")}</span>　<span style="color:var(--del)">－${h.deletes.map(esc).join("、")}</span></li>`).join("");
+  const firstLead = hist.filter(h => h.lead).map(h => h.quarter).sort()[0] || "9999";
+  const chips = (xs, cls, other) => xs.length
+    ? xs.map(x => `<span class="pill ${cls} ${other.has(x.code) ? "hit" : ""}">${esc(x.name)}</span>`).join("")
+    : `<span class="sub">—</span>`;
+  const codes = xs => new Set(xs.map(x => x.code));
+  document.getElementById("cmp").innerHTML =
+    `<tr><th>0050 季別</th><th>0050 納入</th><th>0050 刪除</th><th>009816（換股日）</th><th>009816 納入</th><th>009816 刪除</th></tr>` +
+    hist.filter(h => h.quarter >= firstLead).map(h => {
+      const L = h.lead || {adds: [], deletes: []};
+      const st = h.official ? `<div class="lbl">公告 ${md(h.announce)}</div>` : `<div class="lbl">預測・${md(h.announce)} 公告</div>`;
+      return `<tr><td><b>${h.quarter}</b>${st}</td>
+        <td>${chips(h.adds, "add", codes(L.adds))}</td><td>${chips(h.deletes, "delete", codes(L.deletes))}</td>
+        <td>${h.lead ? md(h.lead.date) : "—"}</td>
+        <td>${chips(L.adds, "add", codes(h.adds))}</td><td>${chips(L.deletes, "delete", codes(h.deletes))}</td></tr>`;
+    }).join("");
+  document.getElementById("hist").innerHTML = hist.filter(h => h.quarter < firstLead && h.official).map(h =>
+    `<li><b>${h.quarter}</b>　<span style="color:var(--add)">＋${h.adds.map(x => esc(x.name)).join("、")}</span>　<span style="color:var(--del)">－${h.deletes.map(x => esc(x.name)).join("、")}</span></li>`).join("");
 })().catch(e => { document.getElementById("meta").textContent = "資料載入失敗：" + e; });
 </script>
 </body>

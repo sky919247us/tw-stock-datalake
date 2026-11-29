@@ -1,415 +1,1078 @@
 [
  {
-  "quarter": "2026Q3",
+  "quarter": "2026Q4",
+  "announce": "2026-12-04",
   "adds": [
-   "藥華藥"
+   {
+    "code": "1301",
+    "name": "台塑"
+   }
   ],
   "deletes": [
-   "世芯-KY"
-  ]
+   {
+    "code": "2449",
+    "name": "京元電子"
+   }
+  ],
+  "official": false,
+  "lead": {
+   "date": "2026-11-17",
+   "adds": [
+    {
+     "code": "1301",
+     "name": "台塑"
+    },
+    {
+     "code": "1326",
+     "name": "台化"
+    },
+    {
+     "code": "3189",
+     "name": "景碩"
+    }
+   ],
+   "deletes": [
+    {
+     "code": "3481",
+     "name": "群創"
+    },
+    {
+     "code": "3665",
+     "name": "貿聯-KY"
+    },
+    {
+     "code": "4904",
+     "name": "遠傳"
+    }
+   ]
+  }
+ },
+ {
+  "quarter": "2026Q3",
+  "announce": "2026-09-04",
+  "adds": [
+   {
+    "code": "6446",
+    "name": "藥華藥"
+   }
+  ],
+  "deletes": [
+   {
+    "code": "3661",
+    "name": "世芯-KY"
+   }
+  ],
+  "official": true,
+  "lead": {
+   "date": "2026-08-18",
+   "adds": [
+    {
+     "code": "2395",
+     "name": "研華"
+    },
+    {
+     "code": "3481",
+     "name": "群創"
+    },
+    {
+     "code": "6446",
+     "name": "藥華藥"
+    }
+   ],
+   "deletes": [
+    {
+     "code": "2449",
+     "name": "京元電子"
+    },
+    {
+     "code": "3661",
+     "name": "世芯-KY"
+    },
+    {
+     "code": "6515",
+     "name": "穎崴"
+    }
+   ]
+  }
  },
  {
   "quarter": "2026Q2",
+  "announce": "2026-06-05",
   "adds": [
-   "創意",
-   "貿聯-KY",
-   "臻鼎-KY",
-   "南電"
+   {
+    "code": "3443",
+    "name": "創意"
+   },
+   {
+    "code": "3665",
+    "name": "貿聯-KY"
+   },
+   {
+    "code": "4958",
+    "name": "臻鼎-KY"
+   },
+   {
+    "code": "8046",
+    "name": "南電"
+   }
   ],
   "deletes": [
-   "台塑",
-   "中鋼",
-   "和泰車",
-   "康霈"
-  ]
+   {
+    "code": "1301",
+    "name": "台塑"
+   },
+   {
+    "code": "2002",
+    "name": "中鋼"
+   },
+   {
+    "code": "2207",
+    "name": "和泰車"
+   },
+   {
+    "code": "6919",
+    "name": "康霈"
+   }
+  ],
+  "official": true,
+  "lead": {
+   "date": "2026-05-19",
+   "adds": [
+    {
+     "code": "2344",
+     "name": "華邦電"
+    },
+    {
+     "code": "2408",
+     "name": "南亞科"
+    },
+    {
+     "code": "4958",
+     "name": "臻鼎-KY"
+    },
+    {
+     "code": "6515",
+     "name": "穎崴"
+    }
+   ],
+   "deletes": [
+    {
+     "code": "1519",
+     "name": "華城"
+    },
+    {
+     "code": "2379",
+     "name": "瑞昱"
+    },
+    {
+     "code": "2395",
+     "name": "研華"
+    },
+    {
+     "code": "6446",
+     "name": "藥華藥"
+    }
+   ]
+  }
  },
  {
   "quarter": "2026Q1",
+  "announce": "2026-03-06",
   "adds": [
-   "華邦電",
-   "金像電",
-   "京元電子",
-   "欣興",
-   "鴻勁"
+   {
+    "code": "2344",
+    "name": "華邦電"
+   },
+   {
+    "code": "2368",
+    "name": "金像電"
+   },
+   {
+    "code": "2449",
+    "name": "京元電子"
+   },
+   {
+    "code": "3037",
+    "name": "欣興"
+   },
+   {
+    "code": "7769",
+    "name": "鴻勁"
+   }
   ],
   "deletes": [
-   "瑞昱",
-   "萬海",
-   "統一超",
-   "聯詠",
-   "貿聯-KY"
-  ]
+   {
+    "code": "2379",
+    "name": "瑞昱"
+   },
+   {
+    "code": "2615",
+    "name": "萬海"
+   },
+   {
+    "code": "2912",
+    "name": "統一超"
+   },
+   {
+    "code": "3034",
+    "name": "聯詠"
+   },
+   {
+    "code": "3665",
+    "name": "貿聯-KY"
+   }
+  ],
+  "official": true,
+  "lead": {
+   "date": "2026-02-26",
+   "adds": [
+    {
+     "code": "1303",
+     "name": "南亞"
+    },
+    {
+     "code": "6446",
+     "name": "藥華藥"
+    },
+    {
+     "code": "6505",
+     "name": "台塑化"
+    },
+    {
+     "code": "7769",
+     "name": "鴻勁"
+    },
+    {
+     "code": "8046",
+     "name": "南電"
+    }
+   ],
+   "deletes": [
+    {
+     "code": "1504",
+     "name": "東元"
+    },
+    {
+     "code": "2615",
+     "name": "萬海"
+    },
+    {
+     "code": "2801",
+     "name": "彰銀"
+    },
+    {
+     "code": "2912",
+     "name": "統一超"
+    },
+    {
+     "code": "3034",
+     "name": "聯詠"
+    }
+   ]
+  }
  },
  {
   "quarter": "2025Q4",
+  "announce": "2025-12-05",
   "adds": [
-   "致茂",
-   "南亞科",
-   "健策",
-   "貿聯-KY"
+   {
+    "code": "2360",
+    "name": "致茂"
+   },
+   {
+    "code": "2408",
+    "name": "南亞科"
+   },
+   {
+    "code": "3653",
+    "name": "健策"
+   },
+   {
+    "code": "3665",
+    "name": "貿聯-KY"
+   }
   ],
   "deletes": [
-   "陽明",
-   "和碩",
-   "中租-KY",
-   "上海商銀"
-  ]
+   {
+    "code": "2609",
+    "name": "陽明"
+   },
+   {
+    "code": "4938",
+    "name": "和碩"
+   },
+   {
+    "code": "5871",
+    "name": "中租-KY"
+   },
+   {
+    "code": "5876",
+    "name": "上海商銀"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2025Q3",
+  "announce": "2025-09-05",
   "adds": [
-   "川湖",
-   "康霈"
+   {
+    "code": "2059",
+    "name": "川湖"
+   },
+   {
+    "code": "6919",
+    "name": "康霈"
+   }
   ],
   "deletes": [
-   "台泥",
-   "藥華藥"
-  ]
+   {
+    "code": "1101",
+    "name": "台泥"
+   },
+   {
+    "code": "6446",
+    "name": "藥華藥"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2025Q2",
+  "announce": "2025-06-06",
   "adds": [
-   "臺光電"
+   {
+    "code": "2383",
+    "name": "臺光電"
+   }
   ],
   "deletes": [
-   "欣興"
-  ]
+   {
+    "code": "3037",
+    "name": "欣興"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2025Q1",
+  "announce": "2025-03-07",
   "adds": [
-   "萬海"
+   {
+    "code": "2615",
+    "name": "萬海"
+   }
   ],
   "deletes": [
-   "臺化"
-  ]
+   {
+    "code": "1326",
+    "name": "臺化"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2024Q4",
+  "announce": "2024-12-06",
   "adds": [
-   "陽明"
+   {
+    "code": "2609",
+    "name": "陽明"
+   }
   ],
   "deletes": [
-   "亞德客-KY"
-  ]
+   {
+    "code": "1590",
+    "name": "亞德客-KY"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2024Q3",
+  "announce": "2024-09-06",
   "adds": [
-   "藥華藥"
+   {
+    "code": "6446",
+    "name": "藥華藥"
+   }
   ],
   "deletes": [
-   "南亞科"
-  ]
+   {
+    "code": "2408",
+    "name": "南亞科"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2024Q2",
+  "announce": "2024-06-07",
   "adds": [
-   "奇鋐"
+   {
+    "code": "3017",
+    "name": "奇鋐"
+   }
   ],
   "deletes": [
-   "彰銀"
-  ]
+   {
+    "code": "2801",
+    "name": "彰銀"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2024Q1",
+  "announce": "2024-03-01",
   "adds": [
-   "世芯-KY"
+   {
+    "code": "3661",
+    "name": "世芯-KY"
+   }
   ],
   "deletes": [
-   "豐泰"
-  ]
+   {
+    "code": "9910",
+    "name": "豐泰"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2023Q3",
+  "announce": "2023-09-01",
   "adds": [
-   "光寶科",
-   "智邦",
-   "緯創",
-   "緯穎"
+   {
+    "code": "2301",
+    "name": "光寶科"
+   },
+   {
+    "code": "2345",
+    "name": "智邦"
+   },
+   {
+    "code": "3231",
+    "name": "緯創"
+   },
+   {
+    "code": "6669",
+    "name": "緯穎"
+   }
   ],
   "deletes": [
-   "遠東新",
-   "華新",
-   "陽明",
-   "萬海"
-  ]
+   {
+    "code": "1402",
+    "name": "遠東新"
+   },
+   {
+    "code": "1605",
+    "name": "華新"
+   },
+   {
+    "code": "2609",
+    "name": "陽明"
+   },
+   {
+    "code": "2615",
+    "name": "萬海"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2023Q2",
+  "announce": "2023-06-02",
   "adds": [
-   "和碩"
+   {
+    "code": "4938",
+    "name": "和碩"
+   }
   ],
   "deletes": [
-   "矽力*-KY"
-  ]
+   {
+    "code": "6415",
+    "name": "矽力*-KY"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2023Q1",
+  "announce": "2023-03-03",
   "adds": [
-   "華新"
+   {
+    "code": "1605",
+    "name": "華新"
+   }
   ],
   "deletes": [
-   "南電"
-  ]
+   {
+    "code": "8046",
+    "name": "南電"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2022Q4",
+  "announce": "2022-12-02",
   "adds": [
-   "遠東新"
+   {
+    "code": "1402",
+    "name": "遠東新"
+   }
   ],
   "deletes": [
-   "友達"
-  ]
+   {
+    "code": "2409",
+    "name": "友達"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2022Q3",
+  "announce": "2022-09-02",
   "adds": [
-   "永豐金"
+   {
+    "code": "2890",
+    "name": "永豐金"
+   }
   ],
   "deletes": [
-   "力積電"
-  ]
+   {
+    "code": "6770",
+    "name": "力積電"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2022Q2",
+  "announce": "2022-06-03",
   "adds": [
-   "力積電"
+   {
+    "code": "6770",
+    "name": "力積電"
+   }
   ],
   "deletes": [
-   "富邦媒"
-  ]
+   {
+    "code": "8454",
+    "name": "富邦媒"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2022Q1",
+  "announce": "2022-03-04",
   "adds": [
-   "凱基金"
+   {
+    "code": "2883",
+    "name": "凱基金"
+   }
   ],
   "deletes": [
-   "和碩"
-  ]
+   {
+    "code": "4938",
+    "name": "和碩"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2021Q4",
+  "announce": "2021-12-03",
   "adds": [
-   "欣興"
+   {
+    "code": "3037",
+    "name": "欣興"
+   }
   ],
   "deletes": [
-   "遠東新"
-  ]
+   {
+    "code": "1402",
+    "name": "遠東新"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2021Q3",
+  "announce": "2021-09-03",
   "adds": [
-   "富邦媒"
+   {
+    "code": "8454",
+    "name": "富邦媒"
+   }
   ],
   "deletes": [
-   "亞泥"
-  ]
+   {
+    "code": "1102",
+    "name": "亞泥"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2021Q2",
+  "announce": "2021-06-04",
   "adds": [
-   "友達",
-   "長榮",
-   "陽明",
-   "萬海"
+   {
+    "code": "2409",
+    "name": "友達"
+   },
+   {
+    "code": "2603",
+    "name": "長榮"
+   },
+   {
+    "code": "2609",
+    "name": "陽明"
+   },
+   {
+    "code": "2615",
+    "name": "萬海"
+   }
   ],
   "deletes": [
-   "正新",
-   "可成",
-   "臺灣高鐵",
-   "緯穎"
-  ]
+   {
+    "code": "2105",
+    "name": "正新"
+   },
+   {
+    "code": "2474",
+    "name": "可成"
+   },
+   {
+    "code": "2633",
+    "name": "臺灣高鐵"
+   },
+   {
+    "code": "6669",
+    "name": "緯穎"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2021Q1",
+  "announce": "2021-03-05",
   "adds": [
-   "亞德客-KY",
-   "南電"
+   {
+    "code": "1590",
+    "name": "亞德客-KY"
+   },
+   {
+    "code": "8046",
+    "name": "南電"
+   }
   ],
   "deletes": [
-   "凱基金",
-   "永豐金"
-  ]
+   {
+    "code": "2883",
+    "name": "凱基金"
+   },
+   {
+    "code": "2890",
+    "name": "永豐金"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2020Q4",
+  "announce": "2020-12-04",
   "adds": [
-   "聯詠"
+   {
+    "code": "3034",
+    "name": "聯詠"
+   }
   ],
   "deletes": [
-   "光寶科"
-  ]
+   {
+    "code": "2301",
+    "name": "光寶科"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2020Q3",
+  "announce": "2020-09-04",
   "adds": [
-   "瑞昱",
-   "矽力*-KY"
+   {
+    "code": "2379",
+    "name": "瑞昱"
+   },
+   {
+    "code": "6415",
+    "name": "矽力*-KY"
+   }
   ],
   "deletes": [
-   "中壽",
-   "新光金"
-  ]
+   {
+    "code": "2823",
+    "name": "中壽"
+   },
+   {
+    "code": "2888",
+    "name": "新光金"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2020Q2",
+  "announce": "2020-06-05",
   "adds": [
-   "緯穎"
+   {
+    "code": "6669",
+    "name": "緯穎"
+   }
   ],
   "deletes": [
-   "寶成"
-  ]
+   {
+    "code": "9904",
+    "name": "寶成"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2019Q3",
+  "announce": "2019-09-06",
   "adds": [
-   "新光金"
+   {
+    "code": "2888",
+    "name": "新光金"
+   }
   ],
   "deletes": [
-   "友達"
-  ]
+   {
+    "code": "2409",
+    "name": "友達"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2019Q2",
+  "announce": "2019-06-07",
   "adds": [
-   "豐泰"
+   {
+    "code": "9910",
+    "name": "豐泰"
+   }
   ],
   "deletes": [
-   "群創"
-  ]
+   {
+    "code": "3481",
+    "name": "群創"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2019Q1",
+  "announce": "2019-03-01",
   "adds": [
-   "和泰車"
+   {
+    "code": "2207",
+    "name": "和泰車"
+   }
   ],
   "deletes": [
-   "鴻準"
-  ]
+   {
+    "code": "2354",
+    "name": "鴻準"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2018Q4",
+  "announce": "2018-12-07",
   "adds": [
-   "上海商銀"
+   {
+    "code": "5876",
+    "name": "上海商銀"
+   }
   ],
   "deletes": [
-   "華新科"
-  ]
+   {
+    "code": "2492",
+    "name": "華新科"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2018Q2",
+  "announce": "2018-06-01",
   "adds": [
-   "國巨",
-   "華新科"
+   {
+    "code": "2327",
+    "name": "國巨"
+   },
+   {
+    "code": "2492",
+    "name": "華新科"
+   }
   ],
   "deletes": [
-   "仁寶",
-   "矽品"
-  ]
+   {
+    "code": "2324",
+    "name": "仁寶"
+   },
+   {
+    "code": "2325",
+    "name": "矽品"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2018Q1",
+  "announce": "2018-03-02",
   "adds": [
-   "中租-KY"
+   {
+    "code": "5871",
+    "name": "中租-KY"
+   }
   ],
   "deletes": [
-   "和泰車"
-  ]
+   {
+    "code": "2207",
+    "name": "和泰車"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2017Q2",
+  "announce": "2017-06-02",
   "adds": [
-   "臺灣高鐵"
+   {
+    "code": "2633",
+    "name": "臺灣高鐵"
+   }
   ],
   "deletes": [
-   "儒鴻"
-  ]
+   {
+    "code": "1476",
+    "name": "儒鴻"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2016Q4",
+  "announce": "2016-12-02",
   "adds": [
-   "中壽"
+   {
+    "code": "2823",
+    "name": "中壽"
+   }
   ],
   "deletes": [
-   "華亞科"
-  ]
+   {
+    "code": "3474",
+    "name": "華亞科"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2016Q2",
+  "announce": "2016-06-03",
   "adds": [
-   "仁寶"
+   {
+    "code": "2324",
+    "name": "仁寶"
+   }
   ],
   "deletes": [
-   "裕日車"
-  ]
+   {
+    "code": "2227",
+    "name": "裕日車"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2015Q3",
+  "announce": "2015-09-04",
   "adds": [
-   "儒鴻"
+   {
+    "code": "1476",
+    "name": "儒鴻"
+   }
   ],
   "deletes": [
-   "宏達電"
-  ]
+   {
+    "code": "2498",
+    "name": "宏達電"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2014Q4",
+  "announce": "2014-12-05",
   "adds": [
-   "南亞科"
+   {
+    "code": "2408",
+    "name": "南亞科"
+   }
   ],
   "deletes": [
-   "仁寶"
-  ]
+   {
+    "code": "2324",
+    "name": "仁寶"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2014Q2",
+  "announce": "2014-06-06",
   "adds": [
-   "研華"
+   {
+    "code": "2395",
+    "name": "研華"
+   }
   ],
   "deletes": [
-   "裕隆"
-  ]
+   {
+    "code": "2201",
+    "name": "裕隆"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2014Q1",
+  "announce": "2014-03-07",
   "adds": [
-   "華亞科"
+   {
+    "code": "3474",
+    "name": "華亞科"
+   }
   ],
   "deletes": [
-   "晨星-KY"
-  ]
+   {
+    "code": "3697",
+    "name": "晨星-KY"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2013Q4",
+  "announce": "2013-12-06",
   "adds": [
-   "裕日車",
-   "寶成"
+   {
+    "code": "2227",
+    "name": "裕日車"
+   },
+   {
+    "code": "9904",
+    "name": "寶成"
+   }
   ],
   "deletes": [
-   "臺肥",
-   "TPK-KY"
-  ]
+   {
+    "code": "1722",
+    "name": "臺肥"
+   },
+   {
+    "code": "3673",
+    "name": "TPK-KY"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2013Q3",
+  "announce": "2013-09-06",
   "adds": [
-   "臺新金"
+   {
+    "code": "2887",
+    "name": "臺新金"
+   }
   ],
   "deletes": [
-   "宏碁"
-  ]
+   {
+    "code": "2353",
+    "name": "宏碁"
+   }
+  ],
+  "official": true,
+  "lead": null
  },
  {
   "quarter": "2013Q2",
+  "announce": "2013-06-07",
   "adds": [
-   "玉山金",
-   "和碩"
+   {
+    "code": "2884",
+    "name": "玉山金"
+   },
+   {
+    "code": "4938",
+    "name": "和碩"
+   }
   ],
   "deletes": [
-   "聯強",
-   "緯創"
-  ]
+   {
+    "code": "2347",
+    "name": "聯強"
+   },
+   {
+    "code": "3231",
+    "name": "緯創"
+   }
+  ],
+  "official": true,
+  "lead": null
  }
 ]

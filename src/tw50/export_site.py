@@ -104,7 +104,10 @@ def export(cutoff: dt.date | None = None) -> dict:
     elig = uni[~uni.code.isin(excluded)].reset_index(drop=True)
     elig["rank"] = range(1, len(elig) + 1)
     name = dict(zip(uni.code, uni.name))
-    lead = {c for v in LEAD_009816.values() for c in v}
+    l816 = pd.read_csv(ROOT / "data" / "announcements_009816.csv", dtype=str)
+    l816 = l816[(l816.quarter_0050 == quarter) & (l816.action == "add")]
+    lead_map = {d: g.code.tolist() for d, g in l816.groupby("review_date")} or LEAD_009816
+    lead = {c for v in lead_map.values() for c in v}
     prev_res = set(PREV_RESERVE.get(quarter, []))
 
     rows = []
@@ -132,7 +135,7 @@ def export(cutoff: dt.date | None = None) -> dict:
         "dates": {k: getattr(rd, k).isoformat() for k in ("cutoff", "announce", "execution", "effective")},
         "adds": [item(c) for c in res.adds], "deletes": [item(c) for c in res.deletes],
         "reserve": [item(c) for c in res.reserve], "table": rows,
-        "lead_009816": [{"date": d, "stocks": [{"code": c, "name": name.get(c, c)} for c in v]} for d, v in LEAD_009816.items()],
+        "lead_009816": [{"date": d, "stocks": [{"code": c, "name": name.get(c, c)} for c in v]} for d, v in lead_map.items()],
     }
 
     # 事件研究
@@ -152,10 +155,22 @@ def export(cutoff: dt.date | None = None) -> dict:
     prediction["timing"] = build_timing(rd, hol, event, now.date())
 
     ann = pd.read_csv(ROOT / "data" / "announcements.csv", dtype=str)
-    history = [
-        {"quarter": q, "adds": g[g.action == "add"].name.tolist(), "deletes": g[g.action == "delete"].name.tolist()}
-        for q, g in sorted(ann.groupby("quarter"), reverse=True)
-    ]
+    lead = pd.read_csv(ROOT / "data" / "announcements_009816.csv", dtype=str)
+    pairs = lambda g, act: [{"code": r.code, "name": r["name"]} for _, r in g[g.action == act].iterrows()]
+    quarters = sorted(set(ann.quarter) | set(lead.quarter_0050) | {quarter}, reverse=True)
+    history = []
+    for q in quarters:
+        g, l = ann[ann.quarter == q], lead[lead.quarter_0050 == q]
+        rdq = get_review_dates(int(q[:4]), int(q[-1]))
+        entry = {"quarter": q, "announce": rdq.announce.isoformat(),
+                 "adds": pairs(g, "add"), "deletes": pairs(g, "delete"), "official": len(g) > 0,
+                 "lead": None}
+        if q == quarter and not len(g):  # 本季尚未公告 → 放預測
+            entry["adds"] = [{"code": x["code"], "name": x["name"]} for x in prediction["adds"]]
+            entry["deletes"] = [{"code": x["code"], "name": x["name"]} for x in prediction["deletes"]]
+        if len(l):
+            entry["lead"] = {"date": l.review_date.iloc[0], "adds": pairs(l, "add"), "deletes": pairs(l, "delete")}
+        history.append(entry)
 
     OUT.mkdir(parents=True, exist_ok=True)
     for fn, obj in [("prediction.json", prediction), ("event_study.json", event), ("history.json", history)]:
