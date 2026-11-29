@@ -24,6 +24,10 @@ h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 12px}
 .step{border:1px solid var(--line);border-radius:10px;padding:10px}
 .step.done{opacity:.55}.step.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .step b{display:block}.step small{color:var(--muted)}
+.step.buy{border-left:4px solid var(--add)}.step.sell{border-left:4px solid var(--del)}
+.step.watch{border-left:4px solid var(--res)}.step.avoid{border-left:4px solid var(--muted)}
+.step .note{display:block;color:var(--muted);font-size:.82rem;margin-top:4px}
+.now{font-size:.75rem;font-weight:700;color:var(--accent);margin-left:6px}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -56,6 +60,12 @@ canvas{max-height:320px}
       <div><div class="sub">候補</div><div id="reserve"></div></div>
     </div>
     <p class="warn">依富時臺灣指數規則以「收盤價 × 最新發行股數」重建；流通率、流動性、處置股尚未納入。非投資建議。</p>
+  </section>
+
+  <section class="card">
+    <h2>買賣時機參考（納入股）</h2>
+    <div class="timeline" id="timing"></div>
+    <p class="warn">依歷史統計（2013–2026 共 60 檔納入股，相對 0050、未含息）推算本季日期，只是平均值，個股差異很大，非投資建議。被刪除股票沒有對應統計。</p>
   </section>
 
   <section class="card">
@@ -108,6 +118,15 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
     if (v < today) c = "done"; else if (!nextSet) { c = "next"; nextSet = true; }
     const days = Math.round((new Date(v) - new Date(today)) / 864e5);
     return `<div class="step ${c}"><small>${t}</small><b>${v.slice(5).replace("-", "/")}</b><small>${d}${days > 0 ? `・${days} 天後` : days === 0 ? "・今天" : ""}</small></div>`;
+  }).join("");
+
+  const md = d => d ? d.slice(5).replace("-", "/") : "";
+  const actCls = {buy: "add", sell: "delete", watch: "reserve", avoid: ""};
+  document.getElementById("timing").innerHTML = (p.timing || []).map(t => {
+    const active = t.start <= today && today <= (t.end || "9999");
+    return `<div class="step ${t.action} ${active ? "next" : ""}"><small>${esc(t.phase)}${active ? `<span class="now">目前</span>` : ""}</small>
+      <b>${md(t.start)}${t.end ? " – " + md(t.end) : " 起"}</b>
+      <span class="pill ${actCls[t.action]}">${esc(t.label)}</span><span class="note">${esc(t.note)}</span></div>`;
   }).join("");
 
   list("adds", p.adds, "add"); list("deletes", p.deletes, "delete"); list("reserve", p.reserve, "reserve");

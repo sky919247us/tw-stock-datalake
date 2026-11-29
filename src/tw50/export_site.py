@@ -49,6 +49,43 @@ def latest_close_date(upto: dt.date, hol) -> dt.date:
     raise RuntimeError("找不到可用收盤資料")
 
 
+def trading_days_before(d: dt.date, k: int, hol) -> dt.date:
+    for _ in range(k):
+        d = prev_trading_day(d - dt.timedelta(days=1), hol)
+    return d
+
+
+def build_timing(rd, hol, event: dict, today: dt.date) -> list[dict]:
+    """依歷史統計標出本季各階段的買入／賣出參考區間（非投資建議）。"""
+    from .calendar import next_trading_day
+    post = event["summary"]["post2020"]
+    path = {x["t"]: x["v"] for x in event["avg_path"]}
+    peak_t = max(path, key=path.get)
+    t2 = trading_days_before(rd.execution, 2, hol)
+    t1 = trading_days_before(rd.execution, 1, hol)
+    first_after = next_trading_day(rd.announce + dt.timedelta(days=1), hol)
+    p = lambda v: f"{v * 100:+.1f}%"
+    w = [
+        {"phase": "截止 → 公告", "start": next_trading_day(rd.cutoff + dt.timedelta(days=1), hol), "end": rd.announce,
+         "action": "watch", "label": "觀望（押寶期）",
+         "note": "名單未公告，押錯風險最高；FinLab 統計 2020 年後此段納入股平均 −0.5%、勝率約 50%。"},
+        {"phase": "公告後首日 → 執行日前", "start": first_after, "end": trading_days_before(rd.execution, 3, hol),
+         "action": "buy", "label": "買入參考區間",
+         "note": f"名單已確定。2020 年後次日開盤買進持有到執行日平均 {p(post['from_next_open'])}；公告後首日平均跳空 {p(post['gap'])}（多半沒有跳空到買不到）。"},
+        {"phase": "執行日前 2 日 → 執行日", "start": t2, "end": rd.execution,
+         "action": "sell", "label": "賣出參考區間",
+         "note": f"平均超額路徑：T-2 {p(path.get(-2, 0))}、T-1 {p(path.get(-1, 0))}、T {p(path.get(0, 0))}；歷史高點最常落在 T-1～T（全樣本平均最高在 {'T（執行日）' if peak_t == 0 else f'T{peak_t}'}）。被動資金在執行日尾盤集合競價買進。"},
+        {"phase": "生效後", "start": rd.effective, "end": None,
+         "action": "avoid", "label": "不建議續抱（統計）",
+         "note": "FinLab 統計納入股生效後 20 日平均 −1.8%、勝率約 38%。"},
+    ]
+    for x in w:
+        x["start"] = x["start"].isoformat()
+        x["end"] = x["end"].isoformat() if x["end"] else None
+        x["active"] = x["start"] <= today.isoformat() <= (x["end"] or "9999")
+    return w
+
+
 def export(cutoff: dt.date | None = None) -> dict:
     hol = load_holidays()
     now = dt.datetime.now(TZ)
@@ -111,6 +148,8 @@ def export(cutoff: dt.date | None = None) -> dict:
         "avg_path": [{"t": int(k), "v": float(v)} for k, v in al.mean().sort_index().items()],
         "items": es.drop(columns="path").to_dict(orient="records"),
     }
+
+    prediction["timing"] = build_timing(rd, hol, event, now.date())
 
     ann = pd.read_csv(ROOT / "data" / "announcements.csv", dtype=str)
     history = [

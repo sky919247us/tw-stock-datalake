@@ -29,8 +29,12 @@ def build_message(p: dict, prev: dict | None, today: dt.date, extra: list[str] |
     ex = dt.date.fromisoformat(p["dates"]["execution"])
     if (ex - today).days == 1 or (today.weekday() == 4 and (ex - today).days == 3):
         reasons.append("明天是執行日")
+    timing = p.get("timing", [])
+    for t in timing:
+        if t["start"] == today.isoformat() and t["action"] in ("buy", "sell"):
+            reasons.append(f"今天進入「{t['label']}」（{t['start'][5:]}～{(t['end'] or '')[5:]}）")
     if prev:
-        old = ({x["code"] for x in prev.get("adds", [])}, {x["code"] for x in prev.get("deletes", [])})
+        old =({x["code"] for x in prev.get("adds", [])}, {x["code"] for x in prev.get("deletes", [])})
         new = ({x["code"] for x in p["adds"]}, {x["code"] for x in p["deletes"]})
         if old != new and prev.get("quarter") == p["quarter"]:
             reasons.append("⚠️ 預測名單有變動")
@@ -39,6 +43,14 @@ def build_message(p: dict, prev: dict | None, today: dt.date, extra: list[str] |
     if not reasons:
         return None
     site = os.environ.get("SITE_URL", "")
+    tl = []
+    for t in timing:
+        mark = "▶ " if t["start"] <= today.isoformat() <= (t["end"] or "9999") else "　"
+        span = f"{t['start'][5:]}～{t['end'][5:]}" if t["end"] else f"{t['start'][5:]} 起"
+        tl.append(f"{mark}{span} {t['label']}")
+    cur = next((t for t in timing if t["start"] <= today.isoformat() <= (t["end"] or "9999")), None)
+    if cur:
+        tl.append(f"說明：{cur['note']}")
     return "\n".join([
         f"📊 台灣50 {p['quarter']} 季審",
         *[f"• {r}" for r in reasons],
@@ -48,6 +60,10 @@ def build_message(p: dict, prev: dict | None, today: dt.date, extra: list[str] |
         f"候補：{names(p['reserve'])}",
         f"資料日 {p['data_date']}（{'定案' if p['final'] else '暫定'}）",
         f"公告 {p['dates']['announce']}／執行 {p['dates']['execution']}",
+        "",
+        "時機參考（歷史統計）：" if tl else "",
+        *tl,
+        "",
         site,
         "（規則重建，非投資建議）",
     ]).strip()
