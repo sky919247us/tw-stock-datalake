@@ -2,7 +2,7 @@ name: 資料管線（TWSE/TPEx → R2）
 
 on:
   schedule:
-    - cron: "30 11 * * 1-5"   # 每日：台灣時間週一至週五 19:30 抓當天
+    - cron: "30 11,15,23 * * 1-5"  # 每日：台灣時間週一至週五 19:30 抓當天；23:30、隔天 07:30 為備援（已抓過會直接跳過）
     - cron: "0 0,6,12,18 * * *"  # 回補：台灣時間 02:00、08:00、14:00、20:00，從游標續抓（抓完後只會很快結束）
   workflow_dispatch:
     inputs:
@@ -46,12 +46,12 @@ jobs:
       - run: pip install pandas pyarrow requests boto3
 
       - name: 每日抓取
-        if: github.event.schedule == '30 11 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
+        if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
         working-directory: src
         run: python -m datalake.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }}
 
       - name: 驗證 DuckDB 能直接查 R2
-        if: github.event.schedule == '30 11 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
+        if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
         working-directory: src
         run: |
           pip install duckdb
