@@ -89,7 +89,7 @@ def main(argv=None):
         print("指定日期是週末，沒有資料可抓", file=sys.stderr)
         sys.exit(1)
 
-    t0, errors, last_ok, warns = time.time(), 0, None, []
+    t0, errors, last_ok, warns, failed_days = time.time(), 0, None, [], []
     for d in days:
         if (time.time() - t0) / 60 > a.max_minutes:
             print(f"到達時間上限，停在 {d}（下次從這裡繼續）")
@@ -98,7 +98,10 @@ def main(argv=None):
         if a.backfill and not any(str(v).startswith("error") for v in r.values()):
             store.put(cursor_key, (d + dt.timedelta(days=1)).isoformat().encode())
         print(d, r, flush=True)
-        errors += sum(1 for v in r.values() if isinstance(v, str) and v.startswith("error"))
+        n_err = sum(1 for v in r.values() if isinstance(v, str) and v.startswith("error"))
+        errors += n_err
+        if n_err:
+            failed_days.append(f"{d} " + ",".join(k for k, v in r.items() if str(v).startswith("error")))
         if any(isinstance(v, int) for v in r.values()):
             last_ok = (d, r)
 
@@ -117,7 +120,15 @@ def main(argv=None):
             send_all(msg)
         except Exception as e:
             print("品質警示推播失敗：", e)
-    if errors:
+    if a.backfill and failed_days:
+        # 回補時偶發失敗不讓整個 job 失敗：記到 R2 供之後補抓；失敗天數過半才視為真的壞掉
+        key = "_status/backfill_failed.txt"
+        old = store.get(key).decode() if store.exists(key) else ""
+        store.put(key, (old + "\n".join(failed_days) + "\n").encode())
+        print(f"回補有 {len(failed_days)} 天部分失敗，已記錄到 {key}", file=sys.stderr)
+        if len(failed_days) > len(days) / 2:
+            sys.exit(1)
+    elif errors:
         print(f"有 {errors} 個資料集抓取失敗", file=sys.stderr)
         sys.exit(1)
     print(f"完成：處理 {len(days)} 天，最後有資料的日期 {last_ok[0] if last_ok else '無'}")
