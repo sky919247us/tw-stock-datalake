@@ -3,7 +3,7 @@ name: 資料管線（TWSE/TPEx → R2）
 on:
   schedule:
     - cron: "30 11 * * 1-5"   # 每日：台灣時間週一至週五 19:30 抓當天
-    - cron: "0 18 * * *"      # 回補：台灣時間每天 02:00，從游標續抓歷史資料（抓完後只會很快結束）
+    - cron: "0 0,6,12,18 * * *"  # 回補：台灣時間 02:00、08:00、14:00、20:00，從游標續抓（抓完後只會很快結束）
   workflow_dispatch:
     inputs:
       mode:
@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: datalake-${{ github.event.schedule == '0 18 * * *' && 'backfill' || github.event.inputs.mode || 'daily' }}
+  group: datalake-${{ github.event.schedule == '0 0,6,12,18 * * *' && 'backfill' || github.event.inputs.mode || 'daily' }}
   cancel-in-progress: false
 
 jobs:
@@ -58,7 +58,7 @@ jobs:
           python -m datalake.query "SELECT market, max(date)::DATE AS latest, count(DISTINCT date) AS days, count(*) AS rows FROM price GROUP BY 1"
 
       - name: 歷史回補（可續傳）
-        if: github.event.schedule == '0 18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill')
+        if: github.event.schedule == '0 0,6,12,18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill')
         working-directory: src
         run: |
           END="${{ inputs.end }}"
