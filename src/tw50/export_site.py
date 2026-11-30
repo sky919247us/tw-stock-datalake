@@ -183,8 +183,15 @@ def export(cutoff: dt.date | None = None) -> dict:
             entry["lead"] = {"date": l.review_date.iloc[0], "adds": pairs(l, "add"), "deletes": pairs(l, "delete")}
         history.append(entry)
 
-    from .tip_top50 import export_tip
-    tip = export_tip(now)
+    stale = []
+    try:
+        from .tip_top50 import export_tip
+        tip = export_tip(now)
+    except Exception as e:  # 009816 失敗 → 沿用上次的 tip.json
+        print("009816 計算失敗，沿用上次資料：", e)
+        tip = _load("tip.json")
+        tip["stale"] = str(e)[:200]
+        stale.append("009816 預測")
 
     # 被動資金買賣盤估算（第 8 項）
     from .flows import estimate
@@ -199,7 +206,10 @@ def export(cutoff: dt.date | None = None) -> dict:
             return {"error": str(e)}
     prediction["flows"] = flows("0050", res.adds, res.deletes)
     tip["flows"] = flows("009816", [x["code"] for x in tip["adds"]], [x["code"] for x in tip["deletes"]])
-    prediction["tip"] = {k: tip[k] for k in ("review", "data_date", "final", "dates", "adds", "deletes", "timing", "flows")}
+    if "error" in prediction["flows"]:
+        stale.append("被動資金估算")
+    prediction["tip"] = {k: tip.get(k) for k in ("review", "data_date", "final", "dates", "adds", "deletes", "timing", "flows")}
+    prediction["stale"] = stale
 
     OUT.mkdir(parents=True, exist_ok=True)
     for fn, obj in [("prediction.json", prediction), ("event_study.json", event), ("history.json", history),
@@ -208,11 +218,30 @@ def export(cutoff: dt.date | None = None) -> dict:
     return prediction
 
 
+def _load(fn: str) -> dict:
+    f = OUT / fn
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--cutoff")
     a = ap.parse_args(argv)
-    p = export(dt.date.fromisoformat(a.cutoff) if a.cutoff else None)
+    try:
+        p = export(dt.date.fromisoformat(a.cutoff) if a.cutoff else None)
+    except Exception as e:
+        # 主資料來源（證交所）失敗：保留上次部署的資料照常發布，只標註未更新
+        import traceback
+        traceback.print_exc()
+        p = _load("prediction.json")
+        if not p:
+            raise
+        p["stale"] = ["全部（證交所資料抓取失敗，顯示上次結果）"]
+        p["stale_error"] = str(e)[:200]
+        p["stale_at"] = dt.datetime.now(TZ).isoformat(timespec="minutes")
+        (OUT / "prediction.json").write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("⚠️ 預測重算失敗，沿用上次資料")
+        return
     print(f"{p['quarter']} 資料日 {p['data_date']}（{'定案' if p['final'] else '暫定'}）納入 {[x['name'] for x in p['adds']]} 刪除 {[x['name'] for x in p['deletes']]}")
 
 

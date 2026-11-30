@@ -128,7 +128,13 @@ def main(argv=None):
             except ValueError:
                 prev = None
         today = dt.datetime.now(TZ).date()
+        stale = p.get("stale") or []
+        if stale and prev and prev.get("stale") == stale:
+            stale = []  # 同樣的未更新狀態已通知過
         text = build_message(p, prev, today)
+        if stale:
+            warn = "⚠️ 本次未更新（沿用上次資料）：" + "、".join(stale)
+            text = f"{text}\n\n{warn}" if text else warn
         if text is None and a.force:
             text = build_message(p, prev, today, extra=["手動觸發"])
         if text is None:

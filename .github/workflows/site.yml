@@ -38,7 +38,12 @@ jobs:
         run: pip install pandas pyyaml requests
 
       - name: 取得上次部署的預測（比對變動用）
-        run: curl -fsSL "${SITE_URL}data/prediction.json" -o /tmp/prev.json || echo "{}" > /tmp/prev.json
+        run: |
+          curl -fsSL "${SITE_URL}data/prediction.json" -o /tmp/prev.json || echo "{}" > /tmp/prev.json
+          # 以上次部署的資料為底：重算若有部分失敗，就沿用這些（抓不到則用 git 內的版本）
+          for f in prediction event_study history tip; do
+            curl -fsSL "${SITE_URL}data/$f.json" -o "/tmp/$f.json" && cp "/tmp/$f.json" "site/data/$f.json" || true
+          done
 
       - name: 重算預測並產生網頁資料
         working-directory: src

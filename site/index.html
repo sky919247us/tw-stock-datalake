@@ -141,7 +141,8 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
 
 (async () => {
   const [p, es, hist, tip] = await Promise.all([load("prediction.json"), load("event_study.json"), load("history.json"), load("tip.json")]);
-  document.getElementById("meta").textContent = `${p.quarter}・資料日 ${p.data_date}・更新 ${p.generated_at.replace("T", " ").slice(0, 16)}`;
+  document.getElementById("meta").textContent = `${p.quarter}・資料日 ${p.data_date}・更新 ${p.generated_at.replace("T", " ").slice(0, 16)}`
+    + ((p.stale || []).length ? `　⚠️ 本次未更新：${p.stale.join("、")}（沿用上次資料）` : "");
   document.getElementById("status").innerHTML = p.final ? `<span class="pill add">截止日資料・定案</span>` : `<span class="pill reserve">截止日前・暫定</span>`;
 
   const today = new Date().toISOString().slice(0, 10);
