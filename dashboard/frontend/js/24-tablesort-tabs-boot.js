@@ -94,6 +94,8 @@ function loadTabDataIfNeeded(tabId, force = false) {
     if (currentExdivSub === "cal") loadCalendar(force);
   } else if (tabId === "tabAlerts") {
     loadAlerts(force);
+  } else if (tabId === "tabEtfReview") {
+    loadEtfRadar(force);
   } else if (tabId === "tabScreens") {
     if (currentPickSub === "tech") loadTechScreens(force);
     else if (currentPickSub === "combo") loadComboScreens(force);

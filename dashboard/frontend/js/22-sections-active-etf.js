@@ -192,7 +192,7 @@ function initSections() {
 const MAIN_TAB_KEY = "tw_active_main_tab_v2";
 const VALID_MAIN_TABS = new Set([
   "tabHome", "tabFutures", "tabInsti", "tabScreens", "tabTech", "tabMargin", "tabWatchlist",
-  "tabStock", "tabActiveEtf", "tabHeatmap", "tabPtt", "tabExdiv", "tabAlerts",
+  "tabStock", "tabActiveEtf", "tabHeatmap", "tabPtt", "tabExdiv", "tabAlerts", "tabEtfReview",
 ]);
 let currentMainTab = "tabHome";
 const loadedMainTabs = new Set();

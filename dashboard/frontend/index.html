@@ -247,7 +247,7 @@
       </div>
     </div>
 
-    <!-- 橫式 12 分頁導覽列（電腦單排 12 格、手機緊湊 6×2 兩排免滑動） -->
+    <!-- 橫式 13 分頁導覽列（電腦單排 13 格、手機 7×2 兩排免滑動） -->
     <nav class="main-nav-tabs" id="mainNavTabs" aria-label="主分頁導覽">
       <button class="main-nav-btn active" data-tab="tabHome" onclick="switchMainTab('tabHome')"><span class="tab-ico">🏠 </span>首頁</button>
       <button class="main-nav-btn" data-tab="tabWatchlist" onclick="switchMainTab('tabWatchlist')"><span class="tab-ico">⭐ </span>自選</button>
@@ -259,6 +259,7 @@
       <button class="main-nav-btn" data-tab="tabScreens" onclick="switchMainTab('tabScreens')"><span class="tab-ico"><svg width="14" height="14" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:3px;" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#dc2626" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3 4.85"/><circle cx="12" cy="12" r="5.2" fill="#991b1b" stroke="#fbbf24" stroke-width="1.4"/></svg></span>選股</button>
       <button class="main-nav-btn" data-tab="tabActiveEtf" onclick="switchMainTab('tabActiveEtf')"><span class="tab-ico">🤖 </span>主動ETF</button>
       <button class="main-nav-btn" data-tab="tabAlerts" onclick="switchMainTab('tabAlerts')"><span class="tab-ico">⚠️ </span>處置</button>
+      <button class="main-nav-btn" data-tab="tabEtfReview" onclick="switchMainTab('tabEtfReview')"><span class="tab-ico">🎯 </span>ETF換股</button>
       <button class="main-nav-btn" data-tab="tabExdiv" onclick="switchMainTab('tabExdiv')"><span class="tab-ico">📅 </span>行事曆</button>
       <button class="main-nav-btn" data-tab="tabPtt" onclick="switchMainTab('tabPtt')"><span class="tab-ico">💬 </span>股板閒聊</button>
     </nav>
@@ -573,6 +574,11 @@
     </div><!-- /tabPtt -->
 
     <!-- 分頁 9：📅 行事曆（財經行事曆／除權息／法說會） -->
+    <div class="tab-pane" id="tabEtfReview">
+      <div class="section-title" style="margin-top:0;"><h2>🎯 0050・009816 成分股季審雷達</h2></div>
+      <div id="etfRadarContainer"></div>
+    </div><!-- /tabEtfReview -->
+
     <div class="tab-pane" id="tabExdiv">
       <div class="section-title" style="margin-top:0;">
         <h2>📅 行事曆</h2>
@@ -696,6 +702,7 @@
   <script src="js/21-admin-share-feedback.js"></script>
   <script src="js/22-sections-active-etf.js"></script>
   <script src="js/23-screens-radar.js"></script>
+  <script src="js/25-etf-review-radar.js"></script>
   <script src="js/24-tablesort-tabs-boot.js"></script>
 </body>
 </html>

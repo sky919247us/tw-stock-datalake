@@ -45,7 +45,8 @@ async def alerts():
 
 @router.get("/calendar")
 async def calendar():
-    _todo("calendar")
+    from .. import home_impl
+    return await home_impl.calendar()
 
 
 @router.get("/conferences")

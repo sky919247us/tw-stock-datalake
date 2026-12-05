@@ -905,7 +905,7 @@
       top: 0;
       z-index: 60;
       display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-columns: repeat(13, minmax(0, 1fr));
       gap: 4px;
       padding: 8px 0 10px;
       margin: 0 0 12px;
@@ -953,7 +953,7 @@
     }
     @media (max-width: 900px) {
       .main-nav-tabs {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(7, minmax(0, 1fr));
         gap: 4px;
         padding: 6px 0 8px;
         margin-bottom: 10px;
@@ -1278,3 +1278,41 @@
         font-size: 0.75rem;
       }
     }
+
+/* ===== ETF 換股分頁（0050・009816 季審雷達） ===== */
+#tabEtfReview .er-card { margin-bottom: 12px; }
+#tabEtfReview .er-card h3 { font-size: 1rem; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#tabEtfReview .er-sub { color: var(--muted); font-size: 0.82rem; }
+#tabEtfReview .er-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+#tabEtfReview .er-timeline { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#tabEtfReview .er-step { border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; background: rgba(15, 23, 42, 0.35); }
+#tabEtfReview .er-step small { display: block; color: var(--muted); font-size: 0.76rem; }
+#tabEtfReview .er-step b { display: block; font-size: 1rem; margin: 2px 0; }
+#tabEtfReview .er-step.done { opacity: 0.5; }
+#tabEtfReview .er-step.next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#tabEtfReview .er-step.buy { border-left: 4px solid var(--up); }
+#tabEtfReview .er-step.sell { border-left: 4px solid var(--down); }
+#tabEtfReview .er-step.watch { border-left: 4px solid #fbbf24; }
+#tabEtfReview .er-step.avoid { border-left: 4px solid var(--muted); }
+#tabEtfReview .er-note { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 4px; line-height: 1.5; }
+#tabEtfReview .er-now { font-size: 0.7rem; font-weight: 700; color: var(--accent); margin-left: 6px; }
+#tabEtfReview .er-big { font-size: 1.3rem; font-weight: 700; }
+#tabEtfReview .er-pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; margin: 2px 2px 2px 0; border: 1px solid transparent; }
+#tabEtfReview .er-pill.add { color: var(--up); background: var(--up-bg); }
+#tabEtfReview .er-pill.delete { color: var(--down); background: var(--down-bg); }
+#tabEtfReview .er-pill.reserve { color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+#tabEtfReview .er-pill.lead { color: #a78bfa; background: rgba(167, 139, 250, 0.14); }
+#tabEtfReview .er-hit { border-color: currentColor; }
+#tabEtfReview .er-item { margin: 6px 0; }
+#tabEtfReview .er-reason { color: var(--muted); font-size: 0.8rem; }
+#tabEtfReview .er-lead { color: #a78bfa; font-weight: 700; }
+#tabEtfReview .er-warn { font-size: 0.8rem; color: var(--muted); border-left: 3px solid #fbbf24; padding-left: 10px; margin: 12px 0 0; }
+#tabEtfReview .er-chart { position: relative; height: 260px; margin-top: 12px; }
+#tabEtfReview tr.er-cut td { border-top: 2px dashed var(--muted); }
+#tabEtfReview table.er-cmp td { white-space: normal; vertical-align: top; min-width: 120px; }
+#tabEtfReview details summary { cursor: pointer; color: var(--accent); font-size: 0.88rem; }
+#tabEtfReview .er-hist li { margin: 4px 0; font-size: 0.85rem; }
+@media (max-width: 520px) {
+  #tabEtfReview .er-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tabEtfReview .er-chart { height: 200px; }
+}

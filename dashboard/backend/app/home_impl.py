@@ -113,3 +113,66 @@ async def pulse(force: bool = False) -> dict[str, Any]:
             "sources": {"sectors": "證交所收盤類股指數" if sectors else "證交所類股指數抓取失敗",
                         "taiex": "證交所盤中即時系統", "breadth": "證交所／櫃買收盤（tw-stock-datalake）"},
             "live_date": t.get("date"), "live_time": t.get("live_time")}
+
+
+# ---------------------------------------------------------------- 行事曆
+ETF_RADAR_DATA = "https://sky919247us.github.io/tw-stock-datalake/data/"
+
+
+async def _etf_review_events() -> list[dict]:
+    async def fetch():
+        p = (await _get(ETF_RADAR_DATA + "prediction.json")).json()
+        t = (await _get(ETF_RADAR_DATA + "tip.json")).json()
+        ev = []
+        names = {"cutoff": "資料截止（定排名）", "announce": "成分股公告", "execution": "執行換股（尾盤調倉）", "effective": "新成分生效"}
+        adds = "、".join(x["name"] for x in p.get("adds", [])) or "無"
+        dels = "、".join(x["name"] for x in p.get("deletes", [])) or "無"
+        for k, title in names.items():
+            if p["dates"].get(k):
+                ev.append({"date": p["dates"][k], "time": "", "cat": "idx", "title": f"0050 {p['quarter']} {title}",
+                           "detail": f"{'公告' if p.get('final') else '預測'}納入：{adds}\n刪除：{dels}"})
+        for x in p.get("timing", []):
+            if x.get("action") in ("buy", "sell") and x.get("start"):
+                ev.append({"date": x["start"], "time": "", "cat": "idx", "title": f"0050 納入股：{x['label']}",
+                           "detail": f"{x['phase']}（至 {x.get('end') or '—'}）\n{x.get('note', '')}"})
+        tnames = {"cutoff": "資料截止", "base": "審核基準日", "effective": "換股生效"}
+        tadds = "、".join(x["name"] for x in t.get("adds", [])) or "無"
+        tdels = "、".join(x["name"] for x in t.get("deletes", [])) or "無"
+        for k, title in tnames.items():
+            if t["dates"].get(k):
+                ev.append({"date": t["dates"][k], "time": "", "cat": "idx", "title": f"009816 {t['review']} {title}",
+                           "detail": f"預測納入：{tadds}\n刪除：{tdels}"})
+        nxt = []
+        if p["dates"].get("execution"):
+            nxt.append({"date": p["dates"]["execution"], "title": "0050（富時台灣50）季度調整執行"})
+        if t["dates"].get("effective"):
+            nxt.append({"date": t["dates"]["effective"], "title": "009816（特選臺灣TOP 50）換股生效"})
+        return {"events": ev, "next_index": nxt}
+    return await cached("home:etf_review_cal", 3600, fetch) or {"events": [], "next_index": []}
+
+
+async def calendar(days: int = 90) -> dict[str, Any]:
+    today = dt.date.today()
+    frm, to = today.isoformat(), (today + dt.timedelta(days=days)).isoformat()
+    events: list[dict] = []
+    # 除權息：同日彙整成一筆（只列近 14 天，避免太長）
+    ex_to = (today + dt.timedelta(days=14)).isoformat()
+    by_date: dict[str, list[str]] = {}
+    for e in await ex_dividend_calendar() or []:
+        if frm <= e["date"] <= ex_to:
+            m = await meta(e["code"]) or {}
+            parts = []
+            if e.get("cash"):
+                parts.append(f"配息 {e['cash']:.2f} 元")
+            if e.get("stock"):
+                parts.append(f"配股 {e['stock']:g}")
+            by_date.setdefault(e["date"], []).append(f"{m.get('name') or e['code']} ({e['code']})｜{'、'.join(parts) or e.get('kind', '')}")
+    for d, lines in by_date.items():
+        events.append({"date": d, "time": "", "cat": "exdiv", "title": f"除權息 {len(lines)} 檔", "detail": "\n".join(lines)})
+    etf = await _etf_review_events()
+    events += [e for e in etf["events"] if frm <= e["date"] <= to]
+    events.sort(key=lambda e: (e["date"], e["cat"] != "idx", e["time"]))
+    return {"from": frm, "to": to, "events": events,
+            "next_index": sorted((x for x in etf["next_index"] if x["date"] >= frm), key=lambda x: x["date"]),
+            "sources": {"exdiv": "證交所 TWT48U、櫃買除權息預告", "idx": "tw-stock-datalake 季審預測",
+                        "us": "美國經濟數據尚未收錄"}}
