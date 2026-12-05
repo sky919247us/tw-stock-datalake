@@ -23,5 +23,14 @@ app = FastAPI(title="tw-stock-dashboard", docs_url="/_docs")
 for r in (market.router, stock.router, screens.router, user.router):
     app.include_router(r, prefix="/api")
 
+@app.middleware("http")
+async def _no_stale_frontend(request, call_next):
+    """前端 html/js/css 每次都向伺服器驗證（ETag 沒變回 304），避免更新後手機仍跑舊版。"""
+    resp = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 if os.path.isdir(FRONTEND_DIR):
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
