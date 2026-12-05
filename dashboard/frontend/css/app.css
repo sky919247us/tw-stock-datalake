@@ -972,8 +972,10 @@
         display: none;
       }
       .main-nav-btn {
-        font-size: 0.75rem;
-        padding: 7px 1px;
+        font-size: 0.7rem;
+        padding: 7px 0;
+        letter-spacing: -0.02em;
+        text-overflow: clip;
       }
     }
     .etf-tab-grid {

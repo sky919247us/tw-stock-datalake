@@ -568,7 +568,7 @@ const TAB_SHORT_LABELS = {
   tabHeatmap: "熱力圖",
   tabPtt: "股板閒聊",
   tabExdiv: "行事曆",
-  tabEtfReview: "ETF換股",
+  tabEtfReview: "換股",
   tabScreens: "選股",
   tabAlerts: "處置",
 };
