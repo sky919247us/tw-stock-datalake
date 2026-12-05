@@ -53,7 +53,8 @@ async def _indices() -> dict:
 async def _breadth() -> dict:
     rows = await sql("""WITH d AS (SELECT DISTINCT date FROM price ORDER BY date DESC LIMIT 2),
         t AS (SELECT p.code, p.date, p.close, lag(p.close) OVER (PARTITION BY p.code ORDER BY p.date) AS prev
-              FROM price p WHERE p.date IN (SELECT date FROM d))
+              FROM price p WHERE p.date IN (SELECT date FROM d)
+                AND p.market = 'TWSE' AND regexp_matches(p.code, '^[1-9][0-9]{3}$'))  -- 上市普通股，排除 ETF、權證
         SELECT strftime(CAST(max(date) AS DATE), '%Y-%m-%d') AS date,
                count(*) FILTER (WHERE close > prev) AS up,
                count(*) FILTER (WHERE close < prev) AS down,
@@ -111,7 +112,7 @@ async def pulse(force: bool = False) -> dict[str, Any]:
             "all_sectors": sectors, "top_sectors": sectors[:8], "weak_sectors": sectors[::-1][:8],
             "exdiv": exdiv, "breadth": breadth,
             "sources": {"sectors": "證交所收盤類股指數" if sectors else "證交所類股指數抓取失敗",
-                        "taiex": "證交所盤中即時系統", "breadth": "證交所／櫃買收盤（tw-stock-datalake）"},
+                        "taiex": "證交所盤中即時系統", "breadth": "證交所收盤（上市普通股，tw-stock-datalake）"},
             "live_date": t.get("date"), "live_time": t.get("live_time")}
 
 
