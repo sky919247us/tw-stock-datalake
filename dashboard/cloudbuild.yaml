@@ -1,0 +1,5 @@
+# 在 repo 根目錄執行：gcloud builds submit --config dashboard/cloudbuild.yaml .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "dashboard/Dockerfile", "-t", "asia-east1-docker.pkg.dev/$PROJECT_ID/web/tw-dashboard", "."]
+images: ["asia-east1-docker.pkg.dev/$PROJECT_ID/web/tw-dashboard"]

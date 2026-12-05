@@ -1,0 +1,1 @@
+{"detail":[{"type":"string_pattern_mismatch","loc":["query","market"],"msg":"String should match pattern '^(twse|tpex)$'","input":"TWSE","ctx":{"pattern":"^(twse|tpex)$"}}]}

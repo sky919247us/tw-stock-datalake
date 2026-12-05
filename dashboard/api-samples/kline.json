@@ -1,0 +1,1 @@
+{"detail":[{"type":"string_pattern_mismatch","loc":["query","range"],"msg":"String should match pattern '^(3mo|6mo|1y|2y|5y|10y|max)$'","input":"6m","ctx":{"pattern":"^(3mo|6mo|1y|2y|5y|10y|max)$"}},{"type":"string_pattern_mismatch","loc":["query","interval"],"msg":"String should match pattern '^(1d|1wk|1mo)$'","input":"D","ctx":{"pattern":"^(1d|1wk|1mo)$"}}]}

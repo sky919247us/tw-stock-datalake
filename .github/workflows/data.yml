@@ -57,6 +57,13 @@ jobs:
           pip install duckdb
           python -m datalake.query "SELECT market, max(date)::DATE AS latest, count(DISTINCT date) AS days, count(*) AS rows FROM price GROUP BY 1"
 
+      - name: 看盤儀表板預先計算（排行、籌碼／技術選股 → R2 dashboard/*.json）
+        if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
+        working-directory: dashboard/backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python precompute.py
+
       - name: 歷史回補（可續傳）
         if: github.event.schedule == '0 0,6,12,18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill')
         working-directory: src

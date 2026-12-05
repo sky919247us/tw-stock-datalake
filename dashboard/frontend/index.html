@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <title>台股籌碼查詢｜三大法人買賣超 ＆ 融資金額（上市／上櫃）</title>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>台股三大法人買賣超 ＆ 融資金額查詢</h1>
+        <div class="subtitle">資料來源：臺灣證券交易所（TWSE 上市）＆ 證券櫃檯買賣中心（TPEx 上櫃）官方公開資料</div>
+      </div>
+      <div class="controls">
+        <button id="btnRealtime" style="background:#10b981;color:#052e16;" title="略過快取，更新目前分頁的即時報價與最新資料">更新即時資料</button>
+        <button class="secondary" onclick="window.location.reload()" style="padding:7px 10px;" title="重新載入新版網頁（加入主畫面 App 模式專用）">↻</button>
+        <span id="adminShareControls" style="display:none;align-items:center;gap:6px;">
+          <button id="btnToggleSharePanel" style="background:#f59e0b;color:#1e293b;" title="管理與延長朋友分享連結">🔗 分享</button>
+        </span>
+      </div>
+    </header>
+    <div id="adminUsageBar" style="display:none;margin-bottom:12px;padding:6px 12px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);font-size:0.78rem;color:var(--muted);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+    <div id="adminSharePanel" class="card" style="display:none;margin-bottom:16px;border-color:rgba(245,158,11,0.45);">
+      <div class="card-header" style="flex-wrap:wrap;">
+        <h3 class="card-title">🛠️ 管理員後台</h3>
+        <button class="secondary" style="padding:3px 10px;font-size:0.78rem;" onclick="toggleSharePanel(false)">收起</button>
+      </div>
+      <div class="tabs" id="adminPanelTabs" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px;">
+        <button class="tab active" data-atab="shares" onclick="switchAdminPanelTab('shares')" style="font-size:0.84rem;font-weight:700;padding:7px 4px;justify-content:center;">🔗 分享連結</button>
+        <button class="tab" data-atab="feedback" onclick="switchAdminPanelTab('feedback')" style="font-size:0.84rem;font-weight:700;padding:7px 4px;justify-content:center;">💬 意見回報<span id="adminFbBadge"></span></button>
+        <button class="tab" data-atab="stats" onclick="switchAdminPanelTab('stats')" style="font-size:0.84rem;font-weight:700;padding:7px 4px;justify-content:center;">📊 分頁熱度</button>
+      </div>
+      <div id="adminPaneShares">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+          <input type="text" id="newShareLabel" placeholder="備註（例：朋友A）" style="flex:1 1 0;min-width:0;padding:7px 9px;font-size:0.84rem;" />
+          <input type="number" id="newShareDays" value="7" min="1" max="365" style="width:52px;flex:0 0 auto;padding:7px 4px;text-align:center;font-size:0.84rem;" title="初始有效天數" />
+          <span style="font-size:0.78rem;color:var(--muted);flex:0 0 auto;">天</span>
+          <button id="btnCreateShare" style="background:#f59e0b;color:#1e293b;padding:7px 11px;font-size:0.82rem;white-space:nowrap;flex:0 0 auto;">＋產生</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+          <span style="font-size:0.76rem;color:var(--muted);white-space:nowrap;flex:0 0 auto;">人數上限</span>
+          <input type="number" id="newShareMaxUsers" placeholder="不限" min="0" max="100000" style="width:68px;flex:0 0 auto;padding:6px 6px;font-size:0.82rem;" oninput="onShareMaxUsersInput()" title="5 分鐘同時在線上限（0=不限）" />
+          <span style="font-size:0.76rem;color:var(--muted);white-space:nowrap;flex:0 0 auto;margin-left:4px;">日請求</span>
+          <input type="number" id="newShareDailyLimit" placeholder="10萬" min="0" max="5000000" style="flex:1 1 0;min-width:72px;padding:6px 6px;font-size:0.82rem;" title="每日請求上限（0=預設10萬）" />
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:6px;font-size:0.8rem;">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="newSharePersonal" onchange="onNewSharePersonalChange()" /> 👤 個人專用</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;opacity:0.45;" id="newShareCloudLbl" title="只有個人專用連結能開，同一條連結的所有裝置共用一份自選"><input type="checkbox" id="newShareCloud" disabled /> ☁️ 雲端自選</label>
+        </div>
+        <div id="shareLimitHint" style="font-size:0.72rem;color:var(--muted);margin:0 0 8px;">💡 留空或 0＝不限人數／預設 10 萬次/日；輸入人數自動推薦日上限。</div>
+        <div id="shareBanner" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);font-size:0.82rem;word-break:break-all;"></div>
+        <div id="shareListBox"><div class="status-note">載入分享連結清單中...</div></div>
+      </div>
+      <div id="adminPaneFeedback" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:0.78rem;color:var(--muted);">測試者回報的問題與許願</span>
+          <button class="btn-expand" onclick="loadAdminFeedback()">↻ 更新</button>
+        </div>
+        <div id="adminFeedbackBox"><div class="status-note">載入意見回報中...</div></div>
+      </div>
+      <div id="adminPaneStats" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:0.78rem;color:var(--muted);">各分頁匿名開啟次數（今日／累計）</span>
+          <button class="btn-expand" onclick="loadAdminTabStats()">↻ 更新</button>
+        </div>
+        <div id="adminStatsBox"><div class="status-note">載入分頁熱度中...</div></div>
+      </div>
+    </div>
+
+    <div id="globalError"></div>
+    <div id="reasonModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeReasonModal()">
+      <div class="reason-modal">
+        <div class="reason-modal-head">
+          <strong id="reasonModalTitle" style="font-size:0.95rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeReasonModal()" aria-label="關閉">✕</button>
+        </div>
+        <div id="reasonModalBody" class="reason-modal-body"></div>
+        <div id="reasonModalFoot" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);justify-content:flex-end;gap:8px;"></div>
+      </div>
+    </div>
+    <div id="sparkModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeSparkModal()">
+      <div class="reason-modal" style="max-width:560px;padding:16px 16px 14px;">
+        <div class="reason-modal-head" style="margin-bottom:6px;">
+          <strong id="sparkModalTitle" style="font-size:1rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeSparkModal()" aria-label="關閉">✕</button>
+        </div>
+        <div id="sparkModalPrice" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px;"></div>
+        <div id="sparkModalStats" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;font-size:0.76rem;"></div>
+        <div id="sparkModalHover" style="font-size:0.78rem;color:var(--muted);min-height:20px;margin-bottom:4px;"></div>
+        <div id="sparkModalChart" style="width:100%;user-select:none;-webkit-user-select:none;touch-action:none;"></div>
+      </div>
+    </div>
+    <div id="chipsHistModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeChipsHistModal()">
+      <div class="reason-modal" style="max-width:580px;padding:16px 16px 14px;">
+        <div class="reason-modal-head" style="margin-bottom:8px;">
+          <strong id="chipsHistTitle" style="font-size:1rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeChipsHistModal()" aria-label="關閉">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="tabs" id="chipsHistWhoTabs" style="flex-wrap:wrap;">
+            <button class="tab" data-who="foreign" onclick="switchChipsHistWho('foreign')">外資</button>
+            <button class="tab" data-who="trust" onclick="switchChipsHistWho('trust')">投信</button>
+            <button class="tab" data-who="dealer" onclick="switchChipsHistWho('dealer')">自營</button>
+            <button class="tab" data-who="total" onclick="switchChipsHistWho('total')">合計</button>
+            <button class="tab" data-who="margin" onclick="switchChipsHistWho('margin')">融資</button>
+            <button class="tab" data-who="short" onclick="switchChipsHistWho('short')">融券</button>
+            <button class="tab" data-who="day_trading" onclick="switchChipsHistWho('day_trading')">當沖</button>
+            <button class="tab" data-who="tdcc" onclick="switchChipsHistWho('tdcc')">大戶%</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="tabs" id="chipsHistRangeTabs">
+              <button class="tab" data-days="20" onclick="switchChipsHistRange(20)">20日</button>
+              <button class="tab" data-days="40" onclick="switchChipsHistRange(40)">40日</button>
+              <button class="tab" data-days="60" onclick="switchChipsHistRange(60)">60日</button>
+            </div>
+            <label id="chipsHistPriceToggleWrap" style="font-size:0.78rem;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+              <input type="checkbox" id="chkChipsHistPrice" checked onchange="renderChipsHistModal()" />
+              股價線
+            </label>
+          </div>
+        </div>
+        <div id="chipsHistStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;font-size:0.76rem;"></div>
+        <div id="chipsHistHover" style="font-size:0.8rem;color:var(--muted);min-height:20px;margin-bottom:4px;"></div>
+        <div id="chipsHistChart" style="width:100%;user-select:none;-webkit-user-select:none;touch-action:none;"></div>
+      </div>
+    </div>
+    <div id="fundHistModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeFundHistModal()">
+      <div class="reason-modal" style="max-width:600px;height:min(82vh,680px);display:flex;flex-direction:column;padding:16px 16px 14px;">
+        <div class="reason-modal-head" style="margin-bottom:8px;flex:0 0 auto;">
+          <strong id="fundHistTitle" style="font-size:1rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeFundHistModal()" aria-label="關閉">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;flex:0 0 auto;">
+          <div class="tabs" id="fundHistTabs">
+            <button class="tab" data-ftab="pe" onclick="switchFundHistTab('pe')">本益比</button>
+            <button class="tab" data-ftab="rev" onclick="switchFundHistTab('rev')">月營收</button>
+            <button class="tab" data-ftab="eps" onclick="switchFundHistTab('eps')">單季 EPS</button>
+            <button class="tab" data-ftab="margin" onclick="switchFundHistTab('margin')">三率</button>
+          </div>
+        </div>
+        <div id="fundHistBody" style="overflow-y:auto;flex:1 1 auto;padding-right:2px;"></div>
+      </div>
+    </div>
+    <div id="mktInstiHistModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeMktInstiHistModal()">
+      <div class="reason-modal" style="max-width:580px;padding:16px 16px 14px;">
+        <div class="reason-modal-head" style="margin-bottom:8px;">
+          <strong id="mktInstiHistTitle" style="font-size:1rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeMktInstiHistModal()" aria-label="關閉">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="tabs" id="mktInstiHistWhoTabs" style="flex-wrap:wrap;">
+            <button class="tab" data-who="foreign" onclick="switchMktInstiHistWho('foreign')">外資</button>
+            <button class="tab" data-who="trust" onclick="switchMktInstiHistWho('trust')">投信</button>
+            <button class="tab" data-who="dealer_self" onclick="switchMktInstiHistWho('dealer_self')">自營(自行)</button>
+            <button class="tab" data-who="dealer_hedge" onclick="switchMktInstiHistWho('dealer_hedge')">自營(避險)</button>
+            <button class="tab" data-who="total" onclick="switchMktInstiHistWho('total')">合計</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="tabs" id="mktInstiHistRangeTabs">
+              <button class="tab" data-days="20" onclick="switchMktInstiHistRange(20)">20日</button>
+              <button class="tab" data-days="40" onclick="switchMktInstiHistRange(40)">40日</button>
+              <button class="tab" data-days="60" onclick="switchMktInstiHistRange(60)">60日</button>
+            </div>
+            <label style="font-size:0.78rem;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+              <input type="checkbox" id="chkMktInstiIdx" checked onchange="renderMktInstiHistModal()" />
+              指數線
+            </label>
+          </div>
+        </div>
+        <div id="mktInstiHistStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;font-size:0.76rem;"></div>
+        <div id="mktInstiHistHover" style="font-size:0.8rem;color:var(--muted);min-height:20px;margin-bottom:4px;"></div>
+        <div id="mktInstiHistChart" style="width:100%;user-select:none;-webkit-user-select:none;touch-action:none;"></div>
+      </div>
+    </div>
+    <div id="mktMarginHistModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeMktMarginHistModal()">
+      <div class="reason-modal" style="max-width:560px;padding:16px 16px 14px;">
+        <div class="reason-modal-head" style="margin-bottom:8px;">
+          <strong id="mktMarginHistTitle" style="font-size:1rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeMktMarginHistModal()" aria-label="關閉">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="tabs" id="mktMarginHistRangeTabs">
+            <button class="tab" data-days="20" onclick="switchMktMarginHistRange(20)">20日</button>
+            <button class="tab" data-days="40" onclick="switchMktMarginHistRange(40)">40日</button>
+            <button class="tab" data-days="60" onclick="switchMktMarginHistRange(60)">60日</button>
+          </div>
+          <label style="font-size:0.78rem;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="chkMktMarginIdx" checked onchange="renderMktMarginHistModal()" />
+            指數線
+          </label>
+        </div>
+        <div id="mktMarginHistStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;font-size:0.76rem;"></div>
+        <div id="mktMarginHistHover" style="font-size:0.8rem;color:var(--muted);min-height:20px;margin-bottom:4px;"></div>
+        <div id="mktMarginHistChart" style="width:100%;user-select:none;-webkit-user-select:none;touch-action:none;"></div>
+      </div>
+    </div>
+    <div id="futInstiHistModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeFutInstiHistModal()">
+      <div class="reason-modal" style="max-width:580px;padding:16px 16px 14px;">
+        <div class="reason-modal-head" style="margin-bottom:8px;">
+          <strong id="futInstiHistTitle" style="font-size:1rem;">外資台指期口數</strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeFutInstiHistModal()" aria-label="關閉">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="tabs" id="futInstiHistWhoTabs" style="flex-wrap:wrap;">
+            <button class="tab" data-who="foreign_oi" onclick="switchFutInstiHistWho('foreign_oi')">外資未平倉</button>
+            <button class="tab" data-who="foreign_trade" onclick="switchFutInstiHistWho('foreign_trade')">外資當日</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="tabs" id="futInstiHistRangeTabs">
+              <button class="tab" data-days="20" onclick="switchFutInstiHistRange(20)">20日</button>
+              <button class="tab" data-days="40" onclick="switchFutInstiHistRange(40)">40日</button>
+              <button class="tab" data-days="60" onclick="switchFutInstiHistRange(60)">60日</button>
+            </div>
+            <label style="font-size:0.78rem;color:#fbbf24;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+              <input type="checkbox" id="chkFutInstiIdx" checked onchange="renderFutInstiHistModal()" />
+              加權線
+            </label>
+          </div>
+        </div>
+        <div id="futInstiHistStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;font-size:0.76rem;"></div>
+        <div id="futInstiHistHover" style="font-size:0.8rem;color:var(--muted);min-height:20px;margin-bottom:4px;"></div>
+        <div id="futInstiHistChart" style="width:100%;user-select:none;-webkit-user-select:none;touch-action:none;"></div>
+      </div>
+    </div>
+    <div id="watchPickModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeWatchGroupPicker()">
+      <div class="reason-modal" style="max-width:300px;padding:14px 16px;">
+        <div class="reason-modal-head" style="margin-bottom:10px;">
+          <strong id="watchPickTitle" style="font-size:0.96rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeWatchGroupPicker()" aria-label="關閉">✕</button>
+        </div>
+        <div id="watchPickList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+    <div id="sectorStocksModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeSectorStocksModal()">
+      <div class="reason-modal" style="max-width:520px;max-height:80vh;display:flex;flex-direction:column;">
+        <div class="reason-modal-head" style="flex:0 0 auto;">
+          <strong id="sectorStocksModalTitle" style="font-size:0.98rem;"></strong>
+          <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeSectorStocksModal()" aria-label="關閉">✕</button>
+        </div>
+        <div id="sectorStocksModalBody" style="overflow-y:auto;flex:1 1 auto;"></div>
+      </div>
+    </div>
+
+    <!-- 橫式 12 分頁導覽列（電腦單排 12 格、手機緊湊 6×2 兩排免滑動） -->
+    <nav class="main-nav-tabs" id="mainNavTabs" aria-label="主分頁導覽">
+      <button class="main-nav-btn active" data-tab="tabHome" onclick="switchMainTab('tabHome')"><span class="tab-ico">🏠 </span>首頁</button>
+      <button class="main-nav-btn" data-tab="tabWatchlist" onclick="switchMainTab('tabWatchlist')"><span class="tab-ico">⭐ </span>自選</button>
+      <button class="main-nav-btn" data-tab="tabStock" onclick="switchMainTab('tabStock')"><span class="tab-ico">🔍 </span>個股</button>
+      <button class="main-nav-btn" data-tab="tabInsti" onclick="switchMainTab('tabInsti')"><span class="tab-ico">🏛️ </span>法人</button>
+      <button class="main-nav-btn" data-tab="tabMargin" onclick="switchMainTab('tabMargin')"><span class="tab-ico">💳 </span>融資</button>
+      <button class="main-nav-btn" data-tab="tabFutures" onclick="switchMainTab('tabFutures')"><span class="tab-ico">📈 </span>期貨</button>
+      <button class="main-nav-btn" data-tab="tabHeatmap" onclick="switchMainTab('tabHeatmap')"><span class="tab-ico">🔥 </span>熱力圖</button>
+      <button class="main-nav-btn" data-tab="tabScreens" onclick="switchMainTab('tabScreens')"><span class="tab-ico"><svg width="14" height="14" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:3px;" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#dc2626" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3 4.85"/><circle cx="12" cy="12" r="5.2" fill="#991b1b" stroke="#fbbf24" stroke-width="1.4"/></svg></span>選股</button>
+      <button class="main-nav-btn" data-tab="tabActiveEtf" onclick="switchMainTab('tabActiveEtf')"><span class="tab-ico">🤖 </span>主動ETF</button>
+      <button class="main-nav-btn" data-tab="tabAlerts" onclick="switchMainTab('tabAlerts')"><span class="tab-ico">⚠️ </span>處置</button>
+      <button class="main-nav-btn" data-tab="tabExdiv" onclick="switchMainTab('tabExdiv')"><span class="tab-ico">📅 </span>行事曆</button>
+      <button class="main-nav-btn" data-tab="tabPtt" onclick="switchMainTab('tabPtt')"><span class="tab-ico">💬 </span>股板閒聊</button>
+    </nav>
+
+    <!-- 法人／融資共用日期查詢列（僅在法人或融資頁顯示） -->
+    <div id="chipsDateBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;">
+      <span style="font-size:0.82rem;color:var(--muted);font-weight:600;">📅 查詢日期</span>
+      <input type="date" id="dateInput" style="padding:5px 8px;font-size:0.84rem;" title="選擇查詢日期（留空為最新交易日）" />
+      <button id="btnQueryDate" style="padding:5px 10px;font-size:0.82rem;">查詢</button>
+      <button id="btnLatest" class="secondary" style="padding:5px 10px;font-size:0.82rem;">最新交易日</button>
+    </div>
+
+    <!-- 分頁 1：🏠 首頁（即時行情 ＆ 國際指標） -->
+    <div class="tab-pane active" id="tabHome">
+      <div class="section-title" style="margin-top:0;">
+        <h2>🌐 即時行情 ＆ 國際指標</h2>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button class="btn-sec-toggle" id="btnTickerReset" onclick="resetTickerOrder()" title="恢復預設卡片排列">↺ 重設順序</button>
+          <button class="btn-sec-toggle" id="btnTickerToggle" onclick="toggleTickerCompact()">精簡顯示 ▴</button>
+        </div>
+      </div>
+      <div class="status-note" style="margin:0 0 8px;">💡 長按拖曳可排序｜輕點看走勢</div>
+      <div id="homeBreadthBar" style="margin-bottom:10px;"></div>
+      <div class="ticker-bar" id="globalTickerBar">
+        <div class="ticker-item"><div class="ticker-label">載入國際盤前與台股指數中...</div></div>
+      </div>
+    </div><!-- /tabHome -->
+
+    <!-- 分頁 2：📈 期貨（14:20 台指期貨 TAIFEX） -->
+    <div class="tab-pane" id="tabFutures">
+      <div class="section-title" style="margin-top:0;">
+        <h2>📈 14:20 台指期貨（TAIFEX）</h2>
+      </div>
+      <div class="status-note" id="futuresDateNote" style="margin:0 0 10px;"></div>
+      <div class="grid-2" id="futuresOverview">
+        <div class="card"><div class="loading">載入外資／三大法人台指期資料中...</div></div>
+        <div class="card"><div class="loading">載入台指期日盤／夜盤行情中...</div></div>
+      </div>
+    </div><!-- /tabFutures -->
+
+    <!-- 分頁 3：🏛️ 法人（15:00 三大法人 ＆ 買賣超排行） -->
+    <div class="tab-pane" id="tabInsti">
+      <div class="section-title" style="margin-top:0;">
+        <h2>🏛️ 15:00 三大法人 ＆ 買賣超排行</h2>
+      </div>
+      <div id="instiDateBarSlot"></div>
+      <div class="status-note" id="instiDateNote" style="margin:0 0 10px;"></div>
+      <div class="tabs" id="instiMarketTabs" style="margin-bottom:10px;">
+        <button class="tab active" data-mkt="twse" onclick="switchInstiMarket('twse')">上市 (TWSE)</button>
+        <button class="tab" data-mkt="tpex" onclick="switchInstiMarket('tpex')">上櫃 (TPEx)</button>
+      </div>
+      <div id="instiOverview">
+        <div class="card"><div class="loading">載入三大法人資料中...</div></div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="tabs" id="instiSideTabs">
+            <button class="tab active" data-side="buy" onclick="switchInstiSide('buy')">🔴 買超</button>
+            <button class="tab" data-side="sell" onclick="switchInstiSide('sell')">🟢 賣超</button>
+          </div>
+          <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="chkIncludeEtf" checked />
+            含 ETF
+          </label>
+        </div>
+        <span class="status-note" style="margin:0;">點欄位標題（外資／投信／自營）可排序</span>
+      </div>
+      <div id="instiRankTwse">
+        <div id="twseInstiRankGrid">
+          <div class="card"><div class="loading">載入上市法人排行中...</div></div>
+        </div>
+      </div>
+      <div id="instiRankTpex" style="display:none;">
+        <div id="tpexInstiRankGrid">
+          <div class="card"><div class="loading">載入上櫃法人排行中...</div></div>
+        </div>
+      </div>
+      <footer>※ 盤中或尚未更新時會自動顯示最近一個已公布交易日。</footer>
+    </div><!-- /tabInsti -->
+
+    <!-- 分頁：🎯 選股（籌碼篩選 ＆ 技術強勢） -->
+    <div class="tab-pane" id="tabScreens">
+      <div class="tabs" id="pickModeTabs" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 12px;gap:6px;">
+        <button class="tab active" data-pick="chip" onclick="switchPickSub('chip')" style="font-size:0.86rem;font-weight:700;padding:8px 4px;justify-content:center;white-space:nowrap;">籌碼篩選</button>
+        <button class="tab" data-pick="tech" onclick="switchPickSub('tech')" style="font-size:0.86rem;font-weight:700;padding:8px 4px;justify-content:center;white-space:nowrap;">技術強勢</button>
+        <button class="tab" data-pick="combo" onclick="switchPickSub('combo')" style="font-size:0.86rem;font-weight:700;padding:8px 4px;justify-content:center;white-space:nowrap;">複合選股</button>
+        <button class="tab" data-pick="live" onclick="switchPickSub('live')" style="font-size:0.86rem;font-weight:700;padding:8px 4px;justify-content:center;white-space:nowrap;">盤中雷達</button>
+      </div>
+      <div id="pickPaneChip">
+        <div class="section-title" style="margin-top:0;">
+          <h2 style="display:inline-flex;align-items:center;gap:6px;"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#dc2626" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3 4.85"/><circle cx="12" cy="12" r="5.2" fill="#991b1b" stroke="#fbbf24" stroke-width="1.4"/></svg>籌碼篩選</h2>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="chkIncludeEtfScreens" checked onchange="renderChipScreens()" />
+              不含 ETF／特別股
+            </label>
+            <button class="btn-expand" onclick="loadChipScreens(true)">↻ 更新</button>
+          </div>
+        </div>
+        <div class="status-note" id="screensNote" style="margin:0 0 8px;"></div>
+        <div id="screensChips"></div>
+        <div id="screensBox"><div class="card"><div class="loading">載入籌碼篩選中...</div></div></div>
+      </div>
+      <div id="pickPaneTech" style="display:none;">
+        <div class="section-title" style="margin-top:0;">
+          <h2>⚡ 技術面強勢股</h2>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="chkIncludeEtfTech" checked onchange="renderTechScreens()" />
+              不含 ETF／特別股
+            </label>
+            <button class="btn-expand" onclick="loadTechScreens(true)">↻ 更新</button>
+          </div>
+        </div>
+        <div class="status-note" id="techNote" style="margin:0 0 8px;"></div>
+        <div id="techChips"></div>
+        <div id="techBox"><div class="card"><div class="loading">載入技術面強勢股中...</div></div></div>
+      </div>
+      <div id="pickPaneCombo" style="display:none;">
+        <div class="section-title" style="margin-top:0;">
+          <h2>🎯 複合交集選股</h2>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="chkIncludeEtfCombo" checked onchange="renderComboScreens()" />
+              不含 ETF／特別股
+            </label>
+            <button class="btn-expand" onclick="loadComboScreens(true)">↻ 更新</button>
+          </div>
+        </div>
+        <div class="status-note" id="comboNote" style="margin:0 0 8px;"></div>
+        <div id="comboChips"></div>
+        <div id="comboBox"><div class="card"><div class="loading">載入複合選股資料中...</div></div></div>
+      </div>
+      <div id="pickPaneLive" style="display:none;">
+        <div class="section-title" style="margin-top:0;">
+          <h2>⚡ 盤中即時雷達</h2>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="chkIncludeEtfLive" checked onchange="renderLiveRadar()" />
+              不含 ETF／特別股
+            </label>
+            <button class="btn-expand" onclick="loadLiveRadar(true)">↻ 更新</button>
+          </div>
+        </div>
+        <div class="status-note" id="liveRadarNote" style="margin:0 0 8px;"></div>
+        <div id="liveRadarChips"></div>
+        <div id="liveRadarBox"><div class="card"><div class="loading">掃描全市場即時行情中...</div></div></div>
+      </div>
+    </div><!-- /tabScreens -->
+
+    <!-- 分頁 4：💳 融資（21:00 信用交易 ＆ 融資排行） -->
+    <div class="tab-pane" id="tabMargin">
+      <div class="section-title" style="margin-top:0;">
+        <h2>💳 21:00 信用交易 ＆ 融資排行</h2>
+      </div>
+      <div id="marginDateBarSlot"></div>
+      <div class="status-note" id="marginDateNote" style="margin:0 0 10px;"></div>
+      <div class="tabs" id="marginMarketTabs" style="margin-bottom:10px;">
+        <button class="tab active" data-mkt="twse" onclick="switchMarginMarket('twse')">上市 (TWSE)</button>
+        <button class="tab" data-mkt="tpex" onclick="switchMarginMarket('tpex')">上櫃 (TPEx)</button>
+      </div>
+      <div id="marginOverview">
+        <div class="card"><div class="loading">載入信用交易資料中...</div></div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="tabs" id="marginSideTabs">
+            <button class="tab active" data-side="inc" onclick="switchMarginSide('inc')">🔴 增加</button>
+            <button class="tab" data-side="dec" onclick="switchMarginSide('dec')">🟢 減少</button>
+          </div>
+          <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="chkIncludeEtfMargin" checked />
+            含 ETF
+          </label>
+        </div>
+      </div>
+      <div id="marginRankTwse">
+        <div id="twseMarginRankGrid">
+          <div class="card"><div class="loading">載入上市融資排行中...</div></div>
+        </div>
+      </div>
+      <div id="marginRankTpex" style="display:none;">
+        <div id="tpexMarginRankGrid">
+          <div class="card"><div class="loading">載入上櫃融資排行中...</div></div>
+        </div>
+      </div>
+      <footer>※ 盤中或尚未更新時會自動顯示最近一個已公布交易日。</footer>
+    </div><!-- /tabMargin -->
+
+    <!-- 分頁 5：⭐ 自選（我的自選股清單） -->
+    <div class="tab-pane" id="tabWatchlist">
+      <div class="section-title" id="watchlistSection" style="margin-top:0;">
+        <h2>⭐ 我的自選股清單 <span id="cloudWatchBadge" style="font-size:0.72rem;font-weight:400;color:var(--muted);"></span></h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="secondary" style="padding:5px 10px;font-size:0.8rem;" onclick="exportWatchlist()">📋 複製代號</button>
+          <button class="secondary" style="padding:5px 10px;font-size:0.8rem;" onclick="importWatchlist()">📥 匯入代號</button>
+        </div>
+      </div>
+      <div class="tabs" id="watchGroupTabs" style="display:flex;width:100%;margin-bottom:10px;"></div>
+      <div class="card">
+        <div class="search-box" style="margin-bottom:10px;">
+          <input type="text" id="watchInput" placeholder="輸入代號或股名加入自選" />
+          <button id="btnAddWatch">＋ 加入自選</button>
+        </div>
+        <div id="watchSuggestBox"></div>
+        <div class="tabs" id="watchModeTabs" style="display:flex;width:100%;margin-bottom:10px;">
+          <button class="tab active" data-wmode="price" style="flex:1;text-align:center;" onclick="switchWatchViewMode('price')">📈 即時價</button>
+          <button class="tab" data-wmode="chips" style="flex:1;text-align:center;" onclick="switchWatchViewMode('chips')">🏛️ 今日籌碼</button>
+        </div>
+        <div id="watchlistBox">
+          <div class="status-note">尚未加入自選股。可在上方輸入代號，或查詢個股後點「☆ 加入自選」。</div>
+        </div>
+      </div>
+    </div><!-- /tabWatchlist -->
+
+    <!-- 分頁 6：🔍 個股（個股查詢／K線／主力分點／ETF） -->
+    <div class="tab-pane" id="tabStock">
+      <div class="section-title" id="stockSection" style="margin-top:0;">
+        <h2>🔍 個股籌碼 ＆ K 線查詢</h2>
+        <div id="stockBackControls" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+      <div class="card">
+        <div class="search-box">
+          <input type="text" id="stockInput" placeholder="輸入股票代號或名稱" />
+          <button id="btnSearchStock">查詢個股</button>
+        </div>
+        <div class="chips" id="stockSampleChips">
+          <span class="chip" data-code="2330" data-market="TWSE">2330 台積電</span>
+          <span class="chip" data-code="2317" data-market="TWSE">2317 鴻海</span>
+          <span class="chip" data-code="2454" data-market="TWSE">2454 聯發科</span>
+          <span class="chip" data-code="0050" data-market="TWSE">0050 元大台灣50</span>
+          <span class="chip" data-code="8069" data-market="TPEX">8069 元太 (上櫃)</span>
+          <span class="chip" data-code="6488" data-market="TPEX">6488 環球晶 (上櫃)</span>
+        </div>
+        <div id="stockResult">
+          <div class="status-note">請輸入股票代號／名稱，或點選上方熱門股與其他分頁任一股票即可查詢。</div>
+        </div>
+      </div>
+    </div><!-- /tabStock -->
+
+    <!-- 分頁 7：🤖 主動ETF -->
+    <div class="tab-pane" id="tabActiveEtf">
+      <div class="section-title" style="margin-top:0;">
+        <h2>🤖 主動式 ETF 持股異動</h2>
+      </div>
+      <div class="etf-tab-grid" id="activeEtfTabs">
+        <button class="etf-tab-btn active" data-etf="00981A" onclick="selectActiveEtf('00981A')">
+          <div class="etf-tab-top"><span class="etf-tab-code">00981A</span><span class="etf-tab-name">統一增長</span></div>
+          <div class="etf-tab-aum" data-etf-aum="00981A">市值載入中...</div>
+        </button>
+        <button class="etf-tab-btn" data-etf="00406A" onclick="selectActiveEtf('00406A')">
+          <div class="etf-tab-top"><span class="etf-tab-code">00406A</span><span class="etf-tab-name">中信收益</span></div>
+          <div class="etf-tab-aum" data-etf-aum="00406A">市值載入中...</div>
+        </button>
+        <button class="etf-tab-btn" data-etf="00403A" onclick="selectActiveEtf('00403A')">
+          <div class="etf-tab-top"><span class="etf-tab-code">00403A</span><span class="etf-tab-name">統一升級50</span></div>
+          <div class="etf-tab-aum" data-etf-aum="00403A">市值載入中...</div>
+        </button>
+        <button class="etf-tab-btn" data-etf="00991A" onclick="selectActiveEtf('00991A')">
+          <div class="etf-tab-top"><span class="etf-tab-code">00991A</span><span class="etf-tab-name">復華未來50</span></div>
+          <div class="etf-tab-aum" data-etf-aum="00991A">市值載入中...</div>
+        </button>
+        <button class="etf-tab-btn" data-etf="00982A" onclick="selectActiveEtf('00982A')">
+          <div class="etf-tab-top"><span class="etf-tab-code">00982A</span><span class="etf-tab-name">群益強棒</span></div>
+          <div class="etf-tab-aum" data-etf-aum="00982A">市值載入中...</div>
+        </button>
+        <button class="etf-tab-btn" data-etf="00980A" onclick="selectActiveEtf('00980A')">
+          <div class="etf-tab-top"><span class="etf-tab-code">00980A</span><span class="etf-tab-name">野村優選</span></div>
+          <div class="etf-tab-aum" data-etf-aum="00980A">市值載入中...</div>
+        </button>
+      </div>
+      <div id="activeEtfBox">
+        <div class="card"><div class="loading">載入主動式 ETF 持股資料中...</div></div>
+      </div>
+    </div><!-- /tabActiveEtf -->
+
+    <!-- 分頁 8：🔥 熱力圖 -->
+    <div class="tab-pane" id="tabHeatmap">
+      <div class="section-title" style="margin-top:0;">
+        <h2>🔥 類股漲跌熱力圖</h2>
+        <span class="badge" id="heatmapDateBadge">-</span>
+      </div>
+      <div class="hm-sub-tabs" id="heatmapSubTabs">
+        <button class="sub-card-btn active" data-sub="official" onclick="switchHeatmapSubTab('official')">🏛️ 台股類股</button>
+        <button class="sub-card-btn" data-sub="subsector" onclick="switchHeatmapSubTab('subsector')">⚡ 電子族群</button>
+        <button class="sub-card-btn" data-sub="us" onclick="switchHeatmapSubTab('us')">🇺🇸 美股</button>
+      </div>
+      <div id="heatmapContainer">
+        <div class="card"><div class="loading">載入強弱類股熱力圖中...</div></div>
+      </div>
+      <div id="officialSectorDetailBox"></div>
+      <div id="subsectorContainer" style="display:none;">
+        <div class="card"><div class="loading">載入電子細分族群熱力圖中...</div></div>
+      </div>
+      <div id="subsectorDetailBox" style="display:none;"></div>
+      <div id="usHeatmapContainer" style="display:none;">
+        <div class="card"><div class="loading">載入美股那斯達克 ＆ 費半熱力圖中...</div></div>
+      </div>
+    </div><!-- /tabHeatmap -->
+
+    <!-- 獨立分頁：💬 股板閒聊 -->
+    <div class="tab-pane" id="tabPtt">
+      <div class="section-title" style="margin-top:0;">
+        <h2>💬 PTT 股版閒聊熱度</h2>
+        <span class="badge" id="pttDateBadge">-</span>
+      </div>
+      <div id="pttHotContainer">
+        <div class="card"><div class="loading">載入 PTT 股版閒聊熱度中...</div></div>
+      </div>
+    </div><!-- /tabPtt -->
+
+    <!-- 分頁 9：📅 行事曆（財經行事曆／除權息／法說會） -->
+    <div class="tab-pane" id="tabExdiv">
+      <div class="section-title" style="margin-top:0;">
+        <h2>📅 行事曆</h2>
+        <span class="badge" id="exdivCountBadge">-</span>
+      </div>
+      <div class="exdiv-sub-tabs" id="exdivSubTabs">
+        <button class="sub-card-btn active" data-sub="cal" onclick="switchExdivSubTab('cal')">🗓️ 財經行事曆</button>
+        <button class="sub-card-btn" data-sub="exdiv" onclick="switchExdivSubTab('exdiv')">💰 近期除權息</button>
+        <button class="sub-card-btn" data-sub="conf" onclick="switchExdivSubTab('conf')">📢 近期法說會</button>
+      </div>
+      <div id="exdivContainer" style="display:none;">
+        <div class="card"><div class="loading">載入近期除權息預告中...</div></div>
+      </div>
+      <div id="confContainer" style="display:none;">
+        <div class="card"><div class="loading">載入近期法說會日程中（上市＋上櫃）...</div></div>
+      </div>
+      <div id="calContainer">
+        <div class="card"><div class="loading">載入財經行事曆中...</div></div>
+      </div>
+    </div><!-- /tabExdiv -->
+
+    <!-- 分頁 10：⚠️ 處置 -->
+    <div class="tab-pane" id="tabAlerts">
+      <div class="section-title" style="margin-top:0;">
+        <h2>⚠️ 注意＆處置股</h2>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="chkHideWarrants" checked />
+          隱藏權證／可轉債
+        </label>
+      </div>
+      <div class="alerts-sub-tabs" id="alertsSubTabs">
+        <button class="sub-card-btn active" data-sub="risk" onclick="switchAlertsSubTab('risk')">🔥 處置聽牌</button>
+        <button class="sub-card-btn" data-sub="disp" onclick="switchAlertsSubTab('disp')">🔒 現行處置</button>
+        <button class="sub-card-btn" data-sub="notice" onclick="switchAlertsSubTab('notice')">⚠️ 最新注意</button>
+      </div>
+      <div id="alertsContainer">
+        <div class="grid-rank">
+          <div class="card"><div class="loading">載入上市注意／處置股中...</div></div>
+          <div class="card"><div class="loading">載入上櫃注意／處置股中...</div></div>
+        </div>
+      </div>
+    </div><!-- /tabAlerts -->
+
+    <footer style="margin:20px 0 8px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.14);display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+      <button type="button" class="secondary" onclick="openFeedbackModal()" style="padding:5px 14px;font-size:0.78rem;border-radius:999px;color:var(--muted);">💬 問題回報／許願</button>
+    </footer>
+  </div>
+
+  <div id="shareLimitModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeShareLimitModal()">
+    <div class="reason-modal" style="max-width:400px;">
+      <div class="reason-modal-head">
+        <strong id="shareLimitModalTitle" style="font-size:0.96rem;">調整限流設定</strong>
+        <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeShareLimitModal()" aria-label="關閉">✕</button>
+      </div>
+      <div class="reason-modal-body" style="padding-top:8px;">
+        <div id="shareLimitModalCur" style="font-size:0.78rem;color:#7dd3fc;margin-bottom:10px;"></div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">同時在線人數上限（5 分鐘視窗，0 = 不限）</label>
+          <input type="number" id="editShareMaxUsers" min="0" max="100000" style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:0.88rem;" oninput="onEditShareMaxInput()" />
+        </div>
+        <div style="margin-bottom:6px;">
+          <label style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;">每日請求上限（0 = 預設 10 萬次）</label>
+          <input type="number" id="editShareDailyLimit" min="0" max="5000000" style="width:100%;box-sizing:border-box;padding:8px 10px;font-size:0.88rem;" />
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button type="button" class="btn-expand" style="color:#6ee7b7;" onclick="bumpEditShareDaily(10000)">+1萬次</button>
+          <button type="button" class="btn-expand" style="color:#6ee7b7;" onclick="bumpEditShareDaily(50000)">+5萬次</button>
+          <button type="button" class="btn-expand" style="color:#6ee7b7;" onclick="bumpEditShareDaily(100000)">+10萬次</button>
+          <button type="button" class="btn-expand" style="color:#fcd34d;" onclick="resetShareTodayHits()">歸零今日已用</button>
+        </div>
+        <div id="editShareLimitHint" style="font-size:0.72rem;color:var(--muted);margin-bottom:12px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="secondary" onclick="closeShareLimitModal()">取消</button>
+          <button type="button" onclick="saveShareLimitModal()">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="feedbackModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeFeedbackModal()">
+    <div class="reason-modal" style="max-width:440px;">
+      <div class="reason-modal-head">
+        <strong style="font-size:0.98rem;">💬 問題回報／功能許願</strong>
+        <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeFeedbackModal()" aria-label="關閉">✕</button>
+      </div>
+      <div class="reason-modal-body" style="padding-top:8px;">
+        <div id="fbCatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;">
+          <button type="button" class="tech-cond-btn bull active" data-fbcat="版面跑版" onclick="selectFbCat('版面跑版')">版面跑版</button>
+          <button type="button" class="tech-cond-btn bull" data-fbcat="資料異常" onclick="selectFbCat('資料異常')">資料異常</button>
+          <button type="button" class="tech-cond-btn bull" data-fbcat="功能許願" onclick="selectFbCat('功能許願')">功能許願</button>
+          <button type="button" class="tech-cond-btn bull" data-fbcat="其他" onclick="selectFbCat('其他')">其他</button>
+        </div>
+        <textarea id="fbMessageInput" rows="4" maxlength="500" placeholder="簡述遇到的問題或想加的功能（會自動附上目前分頁與裝置資訊）..." style="width:100%;box-sizing:border-box;background:rgba(15,23,42,0.75);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:0.86rem;resize:vertical;font-family:inherit;"></textarea>
+        <div id="fbStatusMsg" style="font-size:0.78rem;margin-top:6px;min-height:18px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button type="button" class="secondary" onclick="closeFeedbackModal()">取消</button>
+          <button type="button" id="btnSubmitFb" onclick="submitFeedbackForm()">送出回報</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="js/01-core-time.js"></script>
+  <script src="js/02-futures.js"></script>
+  <script src="js/03-cache.js"></script>
+  <script src="js/04-market-insti-margin.js"></script>
+  <script src="js/05-stock-search-shell.js"></script>
+  <script src="js/06-stock-chips-history.js"></script>
+  <script src="js/07-stock-fund-modal.js"></script>
+  <script src="js/08-stock-panels-watchstar.js"></script>
+  <script src="js/09-stock-brokers-etf-reports.js"></script>
+  <script src="js/10-stock-fund-div-subtabs.js"></script>
+  <script src="js/11-kline-intraday-chart.js"></script>
+  <script src="js/12-rankings.js"></script>
+  <script src="js/13-alerts.js"></script>
+  <script src="js/14-sparkline-modal.js"></script>
+  <script src="js/15-ticker-bar-realtime.js"></script>
+  <script src="js/16-global-pulse.js"></script>
+  <script src="js/17-heatmap-ptt.js"></script>
+  <script src="js/18-treemap-subsectors.js"></script>
+  <script src="js/19-calendar-conferences.js"></script>
+  <script src="js/20-watchlist.js"></script>
+  <script src="js/21-admin-share-feedback.js"></script>
+  <script src="js/22-sections-active-etf.js"></script>
+  <script src="js/23-screens-radar.js"></script>
+  <script src="js/24-tablesort-tabs-boot.js"></script>
+</body>
+</html>

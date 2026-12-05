@@ -263,5 +263,15 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
     `<li><b>${h.quarter}</b>　<span style="color:var(--add)">＋${h.adds.map(x => esc(x.name)).join("、")}</span>　<span style="color:var(--del)">－${h.deletes.map(x => esc(x.name)).join("、")}</span></li>`).join("");
 })().catch(e => { document.getElementById("meta").textContent = "資料載入失敗：" + e; });
 </script>
+<script>
+// 看盤儀表板（dashboard/）部署後填入網址，首頁即顯示入口
+const DASHBOARD_URL = "";
+if (DASHBOARD_URL) {
+  const a = document.createElement("a");
+  a.href = DASHBOARD_URL; a.textContent = "📈 看盤儀表板"; a.target = "_blank"; a.rel = "noopener";
+  a.style.cssText = "display:inline-block;margin:4px 0 12px;font-weight:600";
+  document.querySelector("h1").after(a);
+}
+</script>
 </body>
 </html>
