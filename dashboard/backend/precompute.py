@@ -40,6 +40,46 @@ def export_recent(st, blob) -> None:
     print(f"✓ recent.parquet since {since}, {os.path.getsize(path)//1024} KB")
 
 
+def export_pe_history(st, blob) -> None:
+    """近 13 個月每月最後一個交易日的收盤與本益比（只有上市股有 valuation），供 /api/stock-pe-history。"""
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "pe_history.parquet").replace("\\", "/")
+    with st._lock:
+        st._connect().execute(f"""COPY (
+            WITH v AS (
+                SELECT CAST(date AS DATE) AS d, code, pe FROM valuation
+                WHERE CAST(date AS DATE) >= current_date - INTERVAL 400 DAY AND pe IS NOT NULL AND pe > 0),
+            last AS (SELECT strftime(d, '%Y/%m') AS ym, max(d) AS d FROM v GROUP BY 1)
+            SELECT l.ym, v.code, p.close, round(p.close / v.pe, 2) AS ttm_eps, v.pe
+            FROM last l JOIN v ON v.d = l.d
+            JOIN price p ON p.code = v.code AND CAST(p.date AS DATE) = l.d AND p.market = 'TWSE'
+            WHERE p.close IS NOT NULL
+            ORDER BY v.code, l.ym) TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD)""")
+    with open(path, "rb") as f:
+        blob.put("dashboard/pe_history.parquet", f.read())
+    print(f"✓ pe_history.parquet, {os.path.getsize(path)//1024} KB")
+
+
+def export_etf_holdings(blob) -> None:
+    """repo 的 data/constituents/<code>_latest.csv → dashboard/etf_holdings.json（Cloud Run 映像不含 data/）。"""
+    import csv
+    import glob
+    base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "constituents"))
+    out = {}
+    for p in glob.glob(os.path.join(base, "*_latest.csv")):
+        code = os.path.basename(p).split("_")[0]
+        with open(p, encoding="utf-8-sig") as f:
+            rows = [{"code": r["code"], "name": r["name"]} for r in csv.DictReader(f)]
+        date = ""
+        jp = p[:-4] + ".json"
+        if os.path.exists(jp):
+            with open(jp, encoding="utf-8") as f:
+                date = json.load(f).get("date", "")
+        out[code] = {"date": date, "rows": rows}
+    blob.put("dashboard/etf_holdings.json", json.dumps(out, ensure_ascii=False).encode("utf-8"))
+    print(f"✓ etf_holdings {sorted(out)}")
+
+
 def main() -> int:
     os.environ["DATALAKE_MODE"] = "full"  # 預算一律讀完整 datalake
     st = DatalakeStore()
@@ -50,6 +90,12 @@ def main() -> int:
     except Exception as e:
         failed.append("recent")
         print(f"✗ recent: {e}", file=sys.stderr)
+    for name, fn in (("pe_history", lambda: export_pe_history(st, blob)), ("etf_holdings", lambda: export_etf_holdings(blob))):
+        try:
+            fn()
+        except Exception as e:
+            failed.append(name)
+            print(f"✗ {name}: {e}", file=sys.stderr)
     for name, fn in PRECOMPUTED.items():
         try:
             data = fn(st)

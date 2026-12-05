@@ -80,6 +80,25 @@ class DatalakeStore(MemoryStore):
         except Exception:
             return None
 
+    def aux_sql(self, name: str, q: str, params: list | None = None) -> list[dict[str, Any]]:
+        """查盤後預算的 dashboard/<name>.parquet（首次使用時下載並建成同名資料表，之後每 6 小時重載）。"""
+        import tempfile
+        import time
+        loaded = getattr(self, "_aux_loaded", {})
+        self._aux_loaded = loaded
+        if time.time() - loaded.get(name, 0) > 6 * 3600:
+            if self._blob is None:
+                self._blob = open_blob_store()
+            data = self._blob.get(f"dashboard/{name}.parquet")
+            path = os.path.join(tempfile.gettempdir(), f"dashboard_{name}.parquet")
+            with open(path, "wb") as f:
+                f.write(data)
+            with self._lock:
+                self._connect().execute(
+                    f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM read_parquet('{path.replace(chr(92), '/')}')")
+            loaded[name] = time.time()
+        return self.sql(q, params)
+
     def sql(self, q: str, params: list | None = None) -> list[dict[str, Any]]:
         with self._lock:
             rel = self._connect().execute(q, params or [])

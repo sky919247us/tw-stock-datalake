@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Query, HTTPException
 from ..sources import yahoo, moneydj
 from ..db import store
+from .. import stock_impl as impl
 
 router = APIRouter()
 
@@ -52,23 +53,12 @@ async def intraday(code: str):
 
 @router.get("/stock-dividends/{code}")
 async def dividends(code: str):
-    sym = yahoo.tw_symbol(code)
-    payload = await yahoo.chart(sym, interval="1d", rng="5y", events="div")
-    divs = payload["chart"]["result"][0].get("events", {}).get("dividends", {}) or {}
-    import datetime as dt
-    events = [
-        {"ex_date": dt.datetime.utcfromtimestamp(v["date"]).strftime("%Y-%m-%d"), "cash_div": round(v["amount"], 4)}
-        for v in sorted(divs.values(), key=lambda x: -x["date"])
-    ]
-    # 填息天數需比對日線收盤，接 DB 後於此補上 pre_close / yield_pct / fill_days / fill_date
-    return {"code": code, "symbol": sym, "events": events}
+    return await impl.dividends(code)
 
 
 @router.get("/stock-brokers/{code}")
 async def brokers(code: str, period: str = Query("1", pattern="^(1|5|20)$")):
-    html, url = await moneydj.brokers(code, period)
-    # TODO: 以 BeautifulSoup 解析 zco 表格，欄位見 api-samples/brokers.json
-    return {"code": code, "period": period, "source_url": url, "top_buy": [], "top_sell": []}
+    return await impl.brokers(code, period)
 
 
 @router.get("/stock-chips-history/{code}")
@@ -83,47 +73,51 @@ async def chips_history(code: str, days: int = 20):
 
 @router.get("/stock/{code}")
 async def stock(code: str, date: str = ""):
-    _todo("stock")
+    code = code.strip().upper()
+    data = await impl.stock(code, date)
+    if data is None:
+        raise HTTPException(404, f"查無代號 {code} 的上市／上櫃資料")
+    return data
 
 
 @router.get("/stock-extra/{code}")
 async def stock_extra(code: str):
-    _todo("extra")
+    return await impl.stock_extra(code.strip().upper())
 
 
 @router.get("/stock-fundamentals/{code}")
 async def fundamentals(code: str, force_refresh: int = 0):
-    _todo("fund")
+    return await impl.fundamentals(code.strip().upper(), bool(force_refresh))
 
 
 @router.get("/stock-pe-history/{code}")
 async def pe_history(code: str):
-    _todo("pehist")
+    return await impl.pe_history(code.strip().upper())
 
 
 @router.get("/stock-events/{code}")
 async def events(code: str):
-    _todo("events")
+    return await impl.events(code.strip().upper())
 
 
 @router.get("/stock-reports/{code}")
 async def reports(code: str):
-    _todo("reports")
+    return await impl.reports(code.strip().upper())
 
 
 @router.get("/stock-ptt/{code}")
 async def stock_ptt(code: str, days: int = 90):
-    _todo("stockptt")
+    return await impl.stock_ptt(code.strip().upper(), max(1, min(days, 365)))
 
 
 @router.get("/etf-holdings/{code}")
 async def etf_holdings(code: str, force_refresh: int = 0):
-    _todo("etfhold")
+    return await impl.etf_holdings(code.strip().upper())
 
 
 @router.get("/etf-nav/{code}")
 async def etf_nav(code: str):
-    _todo("etfnav")
+    return await impl.etf_nav(code.strip().upper())
 
 
 @router.get("/active-etf/{code}")
