@@ -31,9 +31,12 @@ def _out_market(m: str) -> str:
 
 
 # ---------------------------------------------------------------- 法人排行
-def rankings(st, market: str, top: int = 30) -> dict[str, Any]:
+def rankings(st, market: str, top: int = 30, date: str | None = None) -> dict[str, Any]:
     mk = MKT[market]
-    d = st.sql("SELECT max(date) AS d FROM insti WHERE market=?", [mk])[0]["d"]
+    if date:  # 指定日期：取該日（含）以前最近一個有資料的交易日
+        d = st.sql("SELECT max(date) AS d FROM insti WHERE market=? AND date <= CAST(? AS DATE)", [mk, date])[0]["d"]
+    else:
+        d = st.sql("SELECT max(date) AS d FROM insti WHERE market=?", [mk])[0]["d"]
     df = pd.DataFrame(st.sql("""SELECT i.code, i.name, i.foreign_net, i.trust_net, i.dealer_net, i.total_net,  -- 股；前端 sharesToLots 自行換算
                p.close FROM insti i LEFT JOIN price p ON p.code=i.code AND p.date=i.date
             WHERE i.market=? AND i.date=?""", [mk, d]))

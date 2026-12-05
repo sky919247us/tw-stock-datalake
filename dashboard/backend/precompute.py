@@ -14,7 +14,7 @@ from app.datalake_store import DatalakeStore, open_blob_store
 from app import analytics
 
 PRECOMPUTED = {
-    "rankings_twse": lambda st: analytics.rankings(st, "twse"),
+    "rankings_twse": lambda st: analytics.rankings(st, "twse", 100),  # 多存一些，後端排除 ETF 後仍有 30 筆
     "rankings_tpex": lambda st: analytics.rankings(st, "tpex"),
     "chipscreens": analytics.chip_screens,
     "techscreens": analytics.tech_screens,
@@ -80,6 +80,51 @@ def export_etf_holdings(blob) -> None:
     print(f"✓ etf_holdings {sorted(out)}")
 
 
+HIST_BACKFILL = int(os.environ.get("MARKET_HIST_BACKFILL", "120"))  # 第一次回補的交易日數
+HIST_KEEP = 250
+
+
+def export_market_history(blob) -> None:
+    """大盤三大法人／融資金額逐日歷史 → dashboard/market_{insti,margin}_{twse,tpex}.json（億元）。
+    讀 R2 上舊檔，只補缺的交易日（第一次回補 HIST_BACKFILL 日）；TWSE、TPEx 兩主機並行，各自節流。"""
+    import asyncio
+    import datetime as dt
+    from app import market_impl
+
+    market_impl.GAP.update({"twse": 2.0, "tpex": 1.2})
+
+    def load(name):
+        try:
+            return {r["date"]: r for r in json.loads(blob.get(f"dashboard/{name}.json")).get("days", [])}
+        except Exception:
+            return {}
+
+    async def one(m):
+        tdays = await market_impl.trading_days(m, HIST_BACKFILL)
+        if not tdays:
+            raise RuntimeError(f"{m} 取不到交易日曆")
+        for kind in ("insti", "margin"):
+            name = f"market_{kind}_{m}"
+            old = load(name)
+            todo = [d for d in tdays if market_impl._iso(d) not in old]
+            new = await market_impl.history_days(kind, m, todo)
+            for r in new:
+                old[r["date"]] = r
+            days = [old[k] for k in sorted(old)][-HIST_KEEP:]
+            now = dt.datetime.now(market_impl.TZ).strftime("%Y-%m-%d %H:%M")
+            blob.put(f"dashboard/{name}.json", json.dumps(
+                {"market": m, "count": len(days), "updated": now, "days": days}, ensure_ascii=False).encode("utf-8"))
+            print(f"✓ {name}: +{len(new)}/{len(todo)} 缺日，共 {len(days)} 日，最新 {days[-1]['date'] if days else '-'}")
+
+    async def run():
+        res = await asyncio.gather(one("twse"), one("tpex"), return_exceptions=True)
+        errs = [r for r in res if isinstance(r, Exception)]
+        if errs:
+            raise RuntimeError("; ".join(map(repr, errs)))
+
+    asyncio.run(run())
+
+
 def main() -> int:
     os.environ["DATALAKE_MODE"] = "full"  # 預算一律讀完整 datalake
     st = DatalakeStore()
@@ -90,7 +135,8 @@ def main() -> int:
     except Exception as e:
         failed.append("recent")
         print(f"✗ recent: {e}", file=sys.stderr)
-    for name, fn in (("pe_history", lambda: export_pe_history(st, blob)), ("etf_holdings", lambda: export_etf_holdings(blob))):
+    for name, fn in (("pe_history", lambda: export_pe_history(st, blob)), ("etf_holdings", lambda: export_etf_holdings(blob)),
+                     ("market_history", lambda: export_market_history(blob))):
         try:
             fn()
         except Exception as e:

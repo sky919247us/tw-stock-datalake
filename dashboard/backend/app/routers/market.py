@@ -83,18 +83,32 @@ def _todo(name: str):
 
 
 @router.get("/market")
-async def market(market: str = "TWSE", date: str = "latest"):
-    _todo("market")
+async def market(market: str = "TWSE", date: str = "latest", refresh: str = ""):
+    from .. import market_impl
+    return await market_impl.market(date, force=refresh in ("1", "true"))
+
+
+async def _hist(kind: str, market: str, days: int) -> dict:
+    from starlette.concurrency import run_in_threadpool
+    from .. import market_impl
+    pre = getattr(store, "precomputed", None)
+    data = await run_in_threadpool(pre, f"market_{kind}_{market}") if pre else None
+    if data and data.get("days"):
+        rows, src = data["days"], f"盤後彙整 {data.get('updated', '')}".strip()
+    else:
+        rows, src = await market_impl.live_history(kind, market), "即時抓取近幾日（盤後彙整檔不存在）"
+    rows = rows[-max(1, days):] if days > 0 else rows
+    return {"market": market, "count": len(rows), "days": rows, "sources": {"history": src}}
 
 
 @router.get("/market-insti-history")
 async def insti_history(market: str = Query("twse", pattern="^(twse|tpex)$"), days: int = 60):
-    return {"market": market, "count": 0, "days": store.market_insti_history(market, days)}
+    return await _hist("insti", market, days)
 
 
 @router.get("/market-margin-history")
 async def margin_history(market: str = Query("twse", pattern="^(twse|tpex)$"), days: int = 60):
-    return {"market": market, "count": 0, "days": store.market_margin_history(market, days)}
+    return await _hist("margin", market, days)
 
 
 @router.get("/market-futures-history")
@@ -103,18 +117,78 @@ async def futures_history(days: int = 60):
 
 
 @router.get("/rankings")
-async def rankings(market: str = Query("twse", pattern="^(twse|tpex)$"), kind: str = "insti", days: int = 1):
-    if not hasattr(store, "sql"):
-        _todo("rankings")
-    from .. import analytics
+async def rankings(market: str = Query("twse", pattern="^(twse|tpex)$"), kind: str = "insti", days: int = 1,
+                   limit: int = 30, include_etf: str = "true", date: str = "", refresh: str = ""):
     from starlette.concurrency import run_in_threadpool
-    key = f"rankings:{market}"
-    hit = store.cache_get(key)
-    if hit is None:
-        hit = (await run_in_threadpool(store.precomputed, f"rankings_{market}")
-               or await run_in_threadpool(analytics.rankings, store, market))
-        store.cache_set(key, hit, 1800)
-    return hit
+    from .. import analytics, market_impl, stock_impl
+    top = max(1, min(limit, 100))
+    etf = include_etf.lower() not in ("false", "0")
+    q = market_impl._ymd(date) if date and date != "latest" else ""
+    force = refresh in ("1", "true")
+    key = f"rankings:{market}:{q}:{top}:{etf}"
+    hit = None if force else store.cache_get(key)
+    if hit is not None:
+        return hit
+    mk = "TWSE" if market == "twse" else "TPEX"
+    sources: dict[str, str] = {}
+    insti_err = margin_err = ""
+    insti_date = None
+    ranks: dict = {}
+    # ---- 法人
+    if market == "twse":
+        data = None
+        if not q and hasattr(store, "precomputed"):
+            data = await run_in_threadpool(store.precomputed, "rankings_twse")
+        if not data and hasattr(store, "sql"):
+            try:
+                data = await run_in_threadpool(analytics.rankings, store, "twse", 100, market_impl._iso(q) if q else None)
+            except Exception as e:  # noqa: BLE001
+                print(f"[rankings] twse insti 失敗: {e!r}")
+        if data and data.get("insti_rankings"):
+            insti_date = data.get("insti_date")
+            for k, v in data["insti_rankings"].items():
+                f = lambda rs: [r for r in rs if etf or not str(r.get("code", "")).startswith("00")][:top]  # noqa: E731
+                ranks[k] = {"buy": f(v.get("buy", [])), "sell": f(v.get("sell", []))}
+            sources["TWSE_insti"] = f"證交所 三大法人買賣超（tw-stock-datalake {insti_date}）"
+        else:
+            insti_err, sources["TWSE_insti"] = "查無上市法人資料", "無資料"
+    else:
+        rows = None
+        for d in market_impl.weekdays_back(q, 8):
+            rows = await market_impl.tpex_insti_stocks(d)
+            if rows:
+                break
+        if rows:
+            insti_date = rows[0]["date"]
+            ranks = market_impl.insti_rank([r for r in rows if etf or not r["code"].startswith("00")], top)
+            sources["TPEX_insti"] = f"櫃買中心 三大法人買賣明細 {insti_date}"
+        else:
+            insti_err, sources["TPEX_insti"] = "櫃買中心三大法人資料抓取失敗", "抓取失敗"
+    # ---- 融資
+    allm = None
+    if q:
+        for d in market_impl.weekdays_back(q, 6):
+            allm = await (stock_impl.cached(f"impl:twse_margin:{d}", 1800, lambda d=d: stock_impl._twse_margin_day(d))
+                          if market == "twse" else market_impl.tpex_margin_day_stocks(d))
+            if allm:
+                break
+    else:
+        allm = await (stock_impl.twse_margin_all() if market == "twse" else stock_impl.tpex_margin_all())
+    inc, dec, mdate = market_impl.margin_rank(allm, top, etf)
+    if allm:
+        sources[f"{mk}_margin"] = ("證交所 MI_MARGN" if market == "twse" else "櫃買中心 融資融券餘額") + f" {mdate or ''}"
+    else:
+        margin_err, sources[f"{mk}_margin"] = "融資融券資料抓取失敗", "抓取失敗"
+    out = {"market": market, "insti_date": insti_date, "margin_date": mdate,
+           "insti_rankings": ranks,
+           "top_insti_buy": ranks.get("foreign", {}).get("buy", []),
+           "top_insti_sell": ranks.get("foreign", {}).get("sell", []),
+           "margin_rankings": {"inc": inc, "dec": dec},
+           "top_margin_inc": inc, "top_margin_dec": dec,
+           "insti_error": insti_err, "margin_error": margin_err,
+           "sources": sources, "fallback": False}
+    store.cache_set(key, out, 1800 if not (insti_err or margin_err) else 120)
+    return out
 
 
 @router.get("/pulse")
