@@ -34,8 +34,7 @@ def _out_market(m: str) -> str:
 def rankings(st, market: str, top: int = 30) -> dict[str, Any]:
     mk = MKT[market]
     d = st.sql("SELECT max(date) AS d FROM insti WHERE market=?", [mk])[0]["d"]
-    df = pd.DataFrame(st.sql("""SELECT i.code, i.name, round(i.foreign_net/1000) AS foreign_net, round(i.trust_net/1000) AS trust_net,
-               round(i.dealer_net/1000) AS dealer_net, round(i.total_net/1000) AS total_net,
+    df = pd.DataFrame(st.sql("""SELECT i.code, i.name, i.foreign_net, i.trust_net, i.dealer_net, i.total_net,  -- 股；前端 sharesToLots 自行換算
                p.close FROM insti i LEFT JOIN price p ON p.code=i.code AND p.date=i.date
             WHERE i.market=? AND i.date=?""", [mk, d]))
     out: dict[str, Any] = {}
