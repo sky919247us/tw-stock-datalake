@@ -92,13 +92,13 @@ class DatalakeStore(MemoryStore):
 
     # ---- 個股 ----------------------------------------------------------
     def daily_prices(self, code: str, days: int) -> list[dict[str, Any]]:
-        rows = self.sql("""SELECT CAST(date AS VARCHAR) AS date, open, high, low, close,
+        rows = self.sql("""SELECT strftime(CAST(date AS DATE), '%Y-%m-%d') AS date, open, high, low, close,
                    round(volume/1000) AS volume
             FROM price WHERE code=? AND close IS NOT NULL ORDER BY date DESC LIMIT ?""", [code, days])
         return rows[::-1]
 
     def daily_chips(self, code: str, days: int) -> list[dict[str, Any]]:
-        rows = self.sql("""SELECT CAST(p.date AS VARCHAR) AS date,
+        rows = self.sql("""SELECT strftime(CAST(p.date AS DATE), '%Y-%m-%d') AS date,
                    round(i.foreign_net/1000) AS "foreign", round(i.trust_net/1000) AS trust,
                    round(i.dealer_net/1000) AS dealer, round(i.total_net/1000) AS total,
                    NULL AS margin, NULL AS short, NULL AS day_trading, p.close

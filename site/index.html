@@ -265,7 +265,7 @@ async function load(f) { const r = await fetch("data/" + f, {cache: "no-store"})
 </script>
 <script>
 // 看盤儀表板（dashboard/）部署後填入網址，首頁即顯示入口
-const DASHBOARD_URL = "";
+const DASHBOARD_URL = "https://tw-dashboard-428275724395.asia-east1.run.app/";
 if (DASHBOARD_URL) {
   const a = document.createElement("a");
   a.href = DASHBOARD_URL; a.textContent = "📈 看盤儀表板"; a.target = "_blank"; a.rel = "noopener";

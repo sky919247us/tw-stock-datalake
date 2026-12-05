@@ -42,12 +42,12 @@ def rankings(st, market: str, top: int = 30) -> dict[str, Any]:
     if not df.empty:
         df["market"] = _out_market(mk)
         df["market_label"] = "上市" if mk == "TWSE" else "上櫃"
-        df["date"] = str(d)
+        df["date"] = str(d)[:10]
         for key, col in (("total", "total_net"), ("foreign", "foreign_net"), ("trust", "trust_net"), ("dealer", "dealer_net")):
             s = df.dropna(subset=[col])
             out[key] = {"buy": _rows(s[s[col] > 0].nlargest(top, col)),
                         "sell": _rows(s[s[col] < 0].nsmallest(top, col))}
-    return {"market": market, "insti_date": str(d) if d else None, "margin_date": None,
+    return {"market": market, "insti_date": str(d)[:10] if d else None, "margin_date": None,
             "insti_rankings": out, "margin_rankings": None,
             "sources": ["證交所／櫃買中心 三大法人買賣超（tw-stock-datalake）", "融資融券：尚未收錄"]}
 
@@ -59,7 +59,7 @@ RULES = {"foreign_streak_days": 6, "trust_streak_days": 4, "streak_min_lots": 30
 
 def chip_screens(st, window: int = 21) -> dict[str, Any]:
     dates = st.recent_dates(window + 1)
-    df = pd.DataFrame(st.sql("""SELECT CAST(i.date AS VARCHAR) AS date, i.market, i.code, i.name,
+    df = pd.DataFrame(st.sql("""SELECT strftime(CAST(i.date AS DATE), '%Y-%m-%d') AS date, i.market, i.code, i.name,
                round(i.foreign_net/1000) AS f, round(i.trust_net/1000) AS t, round(i.total_net/1000) AS tot,
                p.close FROM insti i LEFT JOIN price p ON p.code=i.code AND p.date=i.date
             WHERE i.date >= CAST(? AS DATE)""", [dates[0]]))
@@ -121,7 +121,7 @@ def _kd(df: pd.DataFrame, n=9):
 
 def tech_screens(st, min_lots: int = 500, bias_th: float = 7.0, window: int = 80) -> dict[str, Any]:
     dates = st.recent_dates(window)
-    df = pd.DataFrame(st.sql("""SELECT CAST(p.date AS VARCHAR) AS date, p.market, p.code, p.name,
+    df = pd.DataFrame(st.sql("""SELECT strftime(CAST(p.date AS DATE), '%Y-%m-%d') AS date, p.market, p.code, p.name,
                p.open, p.high, p.low, p.close, p.volume/1000 AS vol,
                round(i.foreign_net/1000) AS f, round(i.trust_net/1000) AS t
             FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date
