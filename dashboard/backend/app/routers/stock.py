@@ -67,8 +67,10 @@ async def chips_history(code: str, days: int = 20):
     rows = await run_in_threadpool(store.daily_chips, code, days)
     meta = await run_in_threadpool(store.stock_meta, code) if hasattr(store, "stock_meta") else None
     mk = (meta or {}).get("market")
+    tdcc, tdcc_src = await impl.tdcc_weeks(code.strip().upper())
     return {"code": code, "market": "TPEX" if mk == "TPEx" else mk, "count": len(rows), "days": rows,
-            "sources": ["三大法人買賣超、收盤價（tw-stock-datalake）；融資券、當沖尚未收錄"]}
+            "tdcc": tdcc,
+            "sources": ["三大法人買賣超、收盤價（tw-stock-datalake）；融資券、當沖尚未收錄", f"大戶持股：{tdcc_src}"]}
 
 
 @router.get("/stock/{code}")
@@ -121,5 +123,5 @@ async def etf_nav(code: str):
 
 
 @router.get("/active-etf/{code}")
-async def active_etf(code: str, force_refresh: int = 0):
-    _todo("activeetf")
+async def active_etf(code: str, force_refresh: int = 0, refresh: str = ""):
+    return await impl.active_etf(code.strip().upper(), bool(force_refresh) or refresh == "true")

@@ -19,14 +19,17 @@ async def me(req: Request):
 
 @router.get("/watchlist")
 async def watchlist(codes: str = ""):
-    """批次查多檔法人買賣超。接 DB 後回 items[]。"""
-    return {"items": [], "partial": False, "sources": {"TWSE_insti": "證交所", "TPEX_insti": "櫃買"}}
+    """批次查多檔法人買賣超（recent.parquet）＋證交所 MIS 報價。"""
+    from .. import stock_impl
+    return await stock_impl.watchlist(codes.replace("，", ",").split(","))
 
 
 @router.get("/my-watchlist")
 async def my_watchlist(req: Request):
+    """前端讀 {data}；Cloud Run 無持久儲存，僅存記憶體（/api/me 的 cloud_watch 為 false 時前端只用 localStorage）。"""
     uid, _ = current_user(req)
-    return store.get_watchlist(uid)
+    g = store.get_watchlist(uid)
+    return {"data": g if g and g.get("groups") else None}
 
 
 @router.put("/my-watchlist")

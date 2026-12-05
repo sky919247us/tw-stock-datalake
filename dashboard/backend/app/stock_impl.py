@@ -755,7 +755,28 @@ def _local_holdings(code: str) -> dict | None:
     return {"date": date, "rows": [{"code": r["code"], "name": r["name"]} for r in rows]}
 
 
+async def etf_full_holdings(code: str) -> dict | None:
+    """完整持股（含權重／股數）：盤後 dashboard/etf_weights.json → 即時 MoneyDJ。回 etf_holdings_src 格式＋_src。"""
+    from . import etf_holdings_src as hs
+    st = _st()
+    pre = st.precomputed("etf_weights") if hasattr(st, "precomputed") else None
+    if pre and code in pre:
+        return {**pre[code], "_src": "盤後預算 dashboard/etf_weights.json（MoneyDJ 基金持股）"}
+
+    async def fetch():
+        return await hs.fetch_async(code, client())
+    h = await cached(f"impl:etf_full:{code}", 6 * 3600, fetch)
+    return {**h, "_src": "MoneyDJ 基金持股（即時抓取）"} if h else None
+
+
 async def etf_holdings(code: str) -> dict:
+    full = await etf_full_holdings(code)
+    if full:
+        holdings = [{"code": r["code"], "name": r["name"], "market": r["market"], "is_tw": True,
+                     "weight": r["weight"], "lots": r["lots"], "shares": r["shares"]} for r in full["rows"]]
+        holdings.sort(key=lambda r: -(r["weight"] or 0))
+        return {"code": code, "date": full.get("date", ""), "count": len(holdings), "holdings": holdings,
+                "sources": {"holdings": full["_src"] + "；僅列台股，海外／期貨／現金部位略過"}}
     st = _st()
     src = None
     pre = st.precomputed("etf_holdings") if hasattr(st, "precomputed") else None
@@ -777,7 +798,40 @@ async def etf_holdings(code: str) -> dict:
             holdings.append({"code": r["code"], "name": r["name"], "market": mk.get(r["code"], "TWSE"),
                              "is_tw": True, "weight": None, "lots": None, "shares": None})
     return {"code": code, "date": (h or {}).get("date", ""), "count": len(holdings), "holdings": holdings,
-            "sources": {"holdings": (src + "；權重／股數未收錄") if src else "此 ETF 無免費成分股資料來源"}}
+            "sources": {"holdings": (src + "；MoneyDJ 抓取失敗，權重／股數未收錄") if src
+                        else "此 ETF 無免費成分股資料來源（MoneyDJ 抓取失敗）"}}
+
+
+async def active_etf(code: str, force: bool = False) -> dict:
+    """主動式 ETF 每日持股昨今比對。優先讀盤後 dashboard/active_etf_{code}.json；沒有則即時抓今日持股、比對留空。"""
+    from . import etf_holdings_src as hs
+    st = _st()
+    res = st.precomputed(f"active_etf_{code}") if hasattr(st, "precomputed") else None
+    sources = {}
+    if res:
+        sources["holdings"] = "盤後預算 dashboard/active_etf_%s.json（MoneyDJ 基金持股，昨今快照比對）" % code
+    else:
+        async def fetch():
+            return await hs.fetch_async(code, client())
+        snap = await cached(f"impl:etf_full:{code}", 6 * 3600, fetch, force)
+        if snap:
+            res = {**hs.diff(snap, None), "name": snap.get("name", "")}
+            sources["holdings"] = "MoneyDJ 基金持股（即時抓取）；尚無前日快照，昨今比對欄位留空"
+        else:
+            res = {"date": "", "prev_date": "", "has_diff": False, "added": [], "reduced": [], "holdings": [],
+                   "name": ""}
+            sources["holdings"] = "MoneyDJ 持股抓取失敗"
+    nav = await etf_nav(code)
+    all_aum = {}
+    for c in hs.ACTIVE_ETFS:
+        n = nav if c == code else await etf_nav(c)
+        if n.get("aum_b"):
+            all_aum[c] = n["aum_b"]
+    sources["nav"] = (nav.get("sources") or {}).get("nav", "")
+    return {"code": code, "name": res.get("name") or nav.get("name", ""), "date": res.get("date", ""),
+            "prev_date": res.get("prev_date", ""), "has_diff": bool(res.get("has_diff")),
+            "added": res.get("added", []), "reduced": res.get("reduced", []), "holdings": res.get("holdings", []),
+            "nav": nav, "all_aum": all_aum, "sources": sources}
 
 
 async def etf_nav(code: str) -> dict:
@@ -813,3 +867,78 @@ async def etf_nav(code: str) -> dict:
                  "price_pct": None if price is None or not pp else round((price - pp) / pp * 100, 2),
                  "sources": {"nav": "證交所 MIS all_etf.txt（盤中預估淨值）"}})
     return base
+
+
+# ---------------------------------------------------------------- 集保大戶（週）
+async def tdcc_weeks(code: str) -> tuple[list[dict], str]:
+    """回 (週別大戶持股陣列（舊→新）, 來源說明)。集保 OpenData 1-5 只提供最新一週，故至多一筆。"""
+    td = await tdcc_all()
+    if td is None:
+        return [], "集保 OpenData 1-5 抓取失敗"
+    if code not in td:
+        return [], "集保 OpenData 1-5 無此代號"
+    return [_tdcc_summary(td[code])], "集保 OpenData 1-5（僅提供最新一週，歷史週別未收錄）"
+
+
+# ---------------------------------------------------------------- 自選股批次
+async def mis_quotes(items: list[tuple[str, str]]) -> dict[str, dict]:
+    """證交所 MIS 即時報價。items=[(code, 'TWSE'|'TPEX')]；回 {code: {price, prev_close, change, change_pct, time}}。"""
+    from .config import TWSE_MIS
+    out: dict[str, dict] = {}
+    for i in range(0, len(items), 50):
+        chunk = items[i:i + 50]
+        ex = "|".join(f"{'otc' if m == 'TPEX' else 'tse'}_{c}.tw" for c, m in chunk)
+
+        async def fetch(ex=ex):
+            r = await _get(TWSE_MIS, params={"ex_ch": ex, "json": "1", "delay": "0"},
+                           headers={"Referer": "https://mis.twse.com.tw/stock/index.jsp"})
+            return r.json().get("msgArray") or []
+        arr = await cached(f"impl:mis:{ex}", 20, fetch) or []
+        for x in arr:
+            price, prev = _num(x.get("z")), _num(x.get("y"))
+            if price is None:  # 尚無成交：用最佳買價
+                price = _num(str(x.get("b", "")).split("_")[0])
+            out[x.get("c", "")] = {
+                "price": price, "prev_close": prev,
+                "change": None if price is None or prev is None else round(price - prev, 2),
+                "change_pct": None if price is None or not prev else round((price - prev) / prev * 100, 2),
+                "quote_time": x.get("t", ""), "mis_name": x.get("n", "")}
+    return out
+
+
+async def watchlist(codes: list[str]) -> dict:
+    codes = [c for c in dict.fromkeys(c.strip().upper() for c in codes) if c][:100]
+    if not codes:
+        return {"items": [], "partial": False, "sources": {"TWSE_insti": "證交所", "TPEX_insti": "櫃買"}}
+    ph = ",".join("?" * len(codes))
+    rows = await sql(f"""SELECT p.code, p.name, p.market, strftime(CAST(p.date AS DATE), '%Y-%m-%d') AS d, p.close,
+                i.foreign_net, i.trust_net, i.dealer_net, i.total_net,
+                row_number() OVER (PARTITION BY p.code ORDER BY p.date DESC) AS rn
+            FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date
+            WHERE p.code IN ({ph}) QUALIFY rn = 1""", codes)
+    by = {r["code"]: r for r in rows}
+    partial = not rows and hasattr(_st(), "sql")
+    quotes = await mis_quotes([(c, "TPEX" if by[c]["market"] == "TPEx" else "TWSE") for c in codes if c in by])
+    lots = lambda v: None if v is None else round(v / 1000)  # noqa: E731
+    items = []
+    for c in codes:
+        r = by.get(c)
+        if not r:
+            items.append({"code": c, "name": "", "market": "", "market_label": "", "found": False, "alert": "",
+                          "foreign_lots": None, "trust_lots": None, "dealer_lots": None, "total_lots": None,
+                          "insti_date": ""})
+            continue
+        mk = "TPEX" if r["market"] == "TPEx" else r["market"]
+        q = quotes.get(c, {})
+        items.append({"code": c, "name": r["name"], "market": mk, "market_label": "上櫃" if mk == "TPEX" else "上市",
+                      "found": True, "alert": "",
+                      "foreign_lots": lots(r["foreign_net"]), "trust_lots": lots(r["trust_net"]),
+                      "dealer_lots": lots(r["dealer_net"]), "total_lots": lots(r["total_net"]),
+                      "insti_date": r["d"] if r["total_net"] is not None else "",
+                      "close": r["close"], "price": q.get("price") if q.get("price") is not None else r["close"],
+                      "prev_close": q.get("prev_close"), "change": q.get("change"),
+                      "change_pct": q.get("change_pct"), "quote_time": q.get("quote_time", "")})
+    return {"items": items, "partial": partial,
+            "sources": {"TWSE_insti": "證交所", "TPEX_insti": "櫃買",
+                        "insti": "tw-stock-datalake recent.parquet（最近一個有資料的交易日）",
+                        "quote": "證交所 MIS getStockInfo" if quotes else "證交所 MIS 抓取失敗，price 改用最近收盤"}}

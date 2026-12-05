@@ -113,7 +113,8 @@ async def margin_history(market: str = Query("twse", pattern="^(twse|tpex)$"), d
 
 @router.get("/market-futures-history")
 async def futures_history(days: int = 60):
-    return {"count": 0, "days": store.market_futures_history(days)}
+    from .. import tabs_impl
+    return await tabs_impl.futures_history(days)
 
 
 @router.get("/rankings")
@@ -198,25 +199,30 @@ async def pulse(force_refresh: int = 0, refresh: str = ""):
 
 
 @router.get("/futures")
-async def futures(date: str = ""):
-    _todo("futures")
+async def futures(date: str = "", force_refresh: int = 0):
+    from .. import tabs_impl
+    return await tabs_impl.futures(date, bool(force_refresh))
 
 
 @router.get("/subsectors")
 async def subsectors(force_refresh: int = 0):
-    _todo("subsectors")
+    from .. import tabs_impl
+    return await tabs_impl.subsectors(bool(force_refresh))
 
 
 @router.get("/sector-stocks/{name}")
 async def sector_stocks(name: str):
-    _todo("sectorstocks")
+    from .. import tabs_impl
+    return await tabs_impl.sector_stocks(name)
 
 
 @router.get("/us-heatmap")
-async def us_heatmap(force_refresh: int = 0):
-    _todo("usheat")
+async def us_heatmap(force_refresh: int = 0, refresh: str = ""):
+    from .. import tabs_impl
+    return await tabs_impl.us_heatmap(bool(force_refresh) or refresh in ("1", "true"))
 
 
 @router.get("/intraday-radar")
-async def intraday_radar(force_refresh: int = 0):
-    _todo("radar")
+async def intraday_radar(force_refresh: int = 0, refresh: str = ""):
+    from .. import tabs_impl
+    return await tabs_impl.intraday_radar(bool(force_refresh) or refresh in ("1", "true"))

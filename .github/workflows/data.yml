@@ -62,7 +62,9 @@ jobs:
         working-directory: dashboard/backend
         env:
           PYTHONPATH: ${{ github.workspace }}/src
-        run: python precompute.py
+        run: |
+          pip install -q -r requirements.txt
+          python precompute.py
 
       - name: 歷史回補（可續傳）
         if: github.event.schedule == '0 0,6,12,18 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill')

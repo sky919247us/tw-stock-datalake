@@ -56,7 +56,8 @@ def rankings(st, market: str, top: int = 30, date: str | None = None) -> dict[st
 
 # ---------------------------------------------------------------- 籌碼選股
 RULES = {"foreign_streak_days": 6, "trust_streak_days": 4, "streak_min_lots": 300,
-         "first_lookback": 10, "min_today_lots": 100}
+         "first_lookback": 10, "min_today_lots": 100,
+         "turn_sell_days": 3, "turn_sell_lots": 300}
 
 
 def chip_screens(st, window: int = 21) -> dict[str, Any]:
@@ -66,10 +67,10 @@ def chip_screens(st, window: int = 21) -> dict[str, Any]:
                p.close FROM insti i LEFT JOIN price p ON p.code=i.code AND p.date=i.date
             WHERE i.date >= CAST(? AS DATE)""", [dates[0]]))
     if df.empty:
-        return {"date": None, "history_days": {}, "rules": RULES, "streaks": [], "trust_first": []}
+        return {"date": None, "history_days": {}, "rules": RULES, "streaks": [], "trust_first": [], "foreign_turn": []}
     last = df["date"].max()
     hist = {_out_market(m): int(g["date"].nunique()) for m, g in df.groupby("market")}
-    streaks, firsts = [], []
+    streaks, firsts, turns = [], [], []
     all_dates = sorted(df["date"].unique())
     for code, g in df.sort_values("date").groupby("code"):
         # 補齊缺漏日（當天無法人資料列 = 淨額 0），避免連續天數灌水
@@ -106,9 +107,23 @@ def chip_screens(st, window: int = 21) -> dict[str, Any]:
         look = t[-(RULES["first_lookback"] + 1):-1]
         if t[-1] >= RULES["min_today_lots"] and len(look) == RULES["first_lookback"] and all(v <= 0 for v in look):
             firsts.append(base)
+        # 外資轉買：今日買超，之前連賣 >= turn_sell_days 天、累計賣超 >= turn_sell_lots 張
+        f = g["f"].fillna(0).tolist()
+        if f[-1] >= RULES["min_today_lots"]:
+            n = 0
+            for v in reversed(f[:-1]):
+                if v < 0:
+                    n += 1
+                else:
+                    break
+            sold = sum(f[-1 - n:-1]) if n else 0
+            if n >= RULES["turn_sell_days"] and -sold >= RULES["turn_sell_lots"]:
+                turns.append({**base, "sell_days": n, "sell_lots": int(sold), "capped": n >= len(f) - 1})
     streaks.sort(key=lambda x: -abs(x["cum_lots"]))
     firsts.sort(key=lambda x: -(x["trust_lots"] or 0))
+    turns.sort(key=lambda x: -(x["foreign_lots"] or 0))
     return {"date": last, "history_days": hist, "rules": RULES, "streaks": streaks, "trust_first": firsts,
+            "foreign_turn": turns,
             "sources": ["三大法人買賣超（tw-stock-datalake）"]}
 
 

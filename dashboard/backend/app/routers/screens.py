@@ -38,9 +38,14 @@ async def tech_screens():
     return await _cached("techscreens", lambda: analytics.tech_screens(store))
 
 
+def _force(force_refresh: int, refresh: str) -> bool:
+    return bool(force_refresh) or str(refresh).lower() in ("1", "true", "yes")
+
+
 @router.get("/alerts")
-async def alerts():
-    _todo("alerts")
+async def alerts(force_refresh: int = 0, refresh: str = ""):
+    from .. import events_impl
+    return await events_impl.alerts(_force(force_refresh, refresh))
 
 
 @router.get("/calendar")
@@ -50,17 +55,18 @@ async def calendar():
 
 
 @router.get("/conferences")
-async def conferences(force_refresh: int = 0):
-    _todo("conferences")
+async def conferences(force_refresh: int = 0, refresh: str = ""):
+    from .. import events_impl
+    return await events_impl.conferences(_force(force_refresh, refresh))
 
 
 @router.get("/ptt-hot")
-async def ptt_hot(force_refresh: int = 0):
-    # html = await ptt.board_index()  # 解析推文數、爆文、個股提及
-    _todo("ptthot")
+async def ptt_hot(force_refresh: int = 0, refresh: str = ""):
+    from .. import events_impl
+    return await events_impl.ptt_hot(_force(force_refresh, refresh))
 
 
 @router.get("/ptt-article")
 async def ptt_article(path: str):
-    html = await ptt.article(path)
-    return {"path": path, "html_len": len(html)}  # TODO: 解析內文與推文
+    from .. import events_impl
+    return await events_impl.ptt_article(path)

@@ -136,7 +136,9 @@ def main() -> int:
         failed.append("recent")
         print(f"✗ recent: {e}", file=sys.stderr)
     for name, fn in (("pe_history", lambda: export_pe_history(st, blob)), ("etf_holdings", lambda: export_etf_holdings(blob)),
-                     ("market_history", lambda: export_market_history(blob))):
+                     ("market_history", lambda: export_market_history(blob)),
+                     ("futures_history", lambda: __import__("precompute_futures").run(st, blob)),
+                     ("active_etf", lambda: __import__("precompute_active_etf").run(st, blob))):
         try:
             fn()
         except Exception as e:
