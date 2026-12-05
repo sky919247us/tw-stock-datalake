@@ -118,8 +118,9 @@ async def rankings(market: str = Query("twse", pattern="^(twse|tpex)$"), kind: s
 
 
 @router.get("/pulse")
-async def pulse(force_refresh: int = 0):
-    _todo("pulse")
+async def pulse(force_refresh: int = 0, refresh: str = ""):
+    from .. import home_impl
+    return await home_impl.pulse(bool(force_refresh or refresh))
 
 
 @router.get("/futures")

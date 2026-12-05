@@ -1,0 +1,115 @@
+"""首頁 /api/pulse：大盤指數、類股漲跌、漲跌家數、近期除權息。欄位比照 api-samples/pulse.json。"""
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from .sources import twse
+from .stock_impl import _get, _num, _roc_to_iso, cached, ex_dividend_calendar, meta, sql
+
+# 綜合類（與子類重複）不列入
+_SKIP = {"水泥窯製", "塑膠化工", "機電", "化學生技醫療", "電子工業"}
+
+
+async def _sectors() -> list[dict] | None:
+    async def fetch():
+        r = await _get("https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX")
+        out = []
+        rows = r.json()
+        for x in rows:
+            if x["指數"] == "發行量加權股價指數":
+                out.append({"_taiex": True, "close": _num(x["收盤指數"]), "date": _roc_to_iso(x["日期"]),
+                            "change": (-1 if x["漲跌"] == "-" else 1) * (_num(x["漲跌點數"]) or 0),
+                            "pct": _num(x["漲跌百分比"])})
+        for x in rows:
+            name = x["指數"]
+            if not name.endswith("類指數") or name[:-3] in _SKIP:
+                continue
+            pct = _num(x["漲跌百分比"])
+            out.append({"name": name[:-3], "close": _num(x["收盤指數"]), "pct": pct,
+                        "date": _roc_to_iso(x["日期"])})
+        return out or None
+    return await cached("home:sectors", 1800, fetch)
+
+
+async def _indices() -> dict:
+    async def fetch():
+        data = await twse.mis_quotes(["tse_t00.tw", "otc_o00.tw"])
+        out = {}
+        for m in data.get("msgArray", []):
+            key = "taiex" if m.get("ch", "").startswith("t00") else "tpex_index"
+            price = _num(m.get("z")) or None
+            prev = _num(m.get("y")) or None
+            d = m.get("d") or ""
+            out[key] = {"available": bool(price and prev), "name": "加權指數" if key == "taiex" else "櫃買指數",
+                        "date": f"{d[:4]}-{d[4:6]}-{d[6:]}" if len(d) == 8 else None, "close": price,
+                        "change": round(price - prev, 2) if price and prev else None,
+                        "pct": round((price - prev) / prev * 100, 2) if price and prev else None,
+                        "live_time": (m.get("t") or "")[:5]}
+        return out
+    return await cached("home:indices", 30, fetch) or {}
+
+
+async def _breadth() -> dict:
+    rows = await sql("""WITH d AS (SELECT DISTINCT date FROM price ORDER BY date DESC LIMIT 2),
+        t AS (SELECT p.code, p.date, p.close, lag(p.close) OVER (PARTITION BY p.code ORDER BY p.date) AS prev
+              FROM price p WHERE p.date IN (SELECT date FROM d))
+        SELECT strftime(CAST(max(date) AS DATE), '%Y-%m-%d') AS date,
+               count(*) FILTER (WHERE close > prev) AS up,
+               count(*) FILTER (WHERE close < prev) AS down,
+               count(*) FILTER (WHERE close = prev) AS flat,
+               count(*) FILTER (WHERE close >= prev * 1.095) AS up_limit,
+               count(*) FILTER (WHERE close <= prev * 0.905) AS down_limit
+        FROM t WHERE prev IS NOT NULL AND close > 0 AND date = (SELECT max(date) FROM d)""")
+    r = rows[0] if rows else {}
+    return {"available": bool(r.get("up") or r.get("down")), **r}
+
+
+async def _exdiv(days: int = 14) -> list[dict]:
+    cal = await ex_dividend_calendar() or []
+    today = dt.date.today()
+    end = (today + dt.timedelta(days=days)).isoformat()
+    out = []
+    for e in sorted(cal, key=lambda x: x["date"]):
+        if not (today.isoformat() <= e["date"] <= end):
+            continue
+        m = await meta(e["code"]) or {}
+        parts = []
+        if e.get("cash"):
+            parts.append(f"現金 {e['cash']:g} 元")
+        if e.get("stock"):
+            parts.append(f"配股 {e['stock']:g}")
+        out.append({"date": e["date"], "code": e["code"], "name": m.get("name") or e["code"],
+                    "market": m.get("market"), "market_label": m.get("market_label") or "",
+                    "type": e.get("kind") or "息", "cash": e.get("cash") or 0.0, "detail": "、".join(parts)})
+    return out
+
+
+async def pulse(force: bool = False) -> dict[str, Any]:
+    idx = await _indices()
+    raw = await _sectors() or []
+    close_taiex = next((x for x in raw if x.get("_taiex")), None)
+    sectors = sorted((x for x in raw if not x.get("_taiex")), key=lambda s: -(s["pct"] or 0))
+    # 非交易時段（週末、盤前）MIS 回的是無效快照：改用證交所收盤
+    t0 = idx.get("taiex") or {}
+    if close_taiex and (t0.get("date") or "") != dt.date.today().isoformat() or dt.date.today().weekday() >= 5:
+        if close_taiex:
+            idx["taiex"] = {"available": True, "name": "加權指數", "date": close_taiex["date"],
+                            "close": close_taiex["close"], "change": close_taiex["change"], "pct": close_taiex["pct"]}
+    try:
+        breadth = await _breadth()
+    except Exception as e:
+        print(f"[home_impl] breadth: {e!r}")
+        breadth = {"available": False}
+    try:
+        exdiv = await _exdiv()
+    except Exception as e:
+        print(f"[home_impl] exdiv: {e!r}")
+        exdiv = []
+    t = idx.get("taiex") or {}
+    return {"taiex": t or {"available": False}, "tpex_index": idx.get("tpex_index") or {"available": False},
+            "all_sectors": sectors, "top_sectors": sectors[:8], "weak_sectors": sectors[::-1][:8],
+            "exdiv": exdiv, "breadth": breadth,
+            "sources": {"sectors": "證交所收盤類股指數" if sectors else "證交所類股指數抓取失敗",
+                        "taiex": "證交所盤中即時系統", "breadth": "證交所／櫃買收盤（tw-stock-datalake）"},
+            "live_date": t.get("date"), "live_time": t.get("live_time")}
