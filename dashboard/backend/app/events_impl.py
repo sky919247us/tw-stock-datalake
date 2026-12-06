@@ -356,3 +356,62 @@ async def ptt_hot(force: bool = False) -> dict:
     base["sources"] = {"ptt": "PTT Stock 板（閒聊文推文＋板面前 3 頁）",
                        "mentions": "以 recent.parquet 代號／名稱比對推文與標題" if names else "無股票名單，提及排行為空"}
     return base
+
+
+# ---------------------------------------------------------------- 目標價擷取（嚴格版）
+# 舊規則（stock_impl.reports）：r"目標價[^\d]{0,8}(\d[\d,]*(?:\.\d+)?)(?![\d,.]*\s*(?:年|%|％|倍))" 與 r"(\d...)\s*元?\s*目標價"
+# 誤抓：「目標價1次看」→1、「目標價4字頭」→4、「EPS上看22.8元 目標價曝光」→22.8（跨到前面的 EPS）、
+#       「獲喊435元目標價卻遭外資血洗88億」→88、「目標價1.2萬」→1.2、他股的目標價（580 對 2330 股價 2000+）。
+_TP_NUM = r"(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?"
+_TP_BAD_UNIT = re.compile(r"\s*(?:%|％|倍|年|次|字頭|位數|檔|張|億|月|日|季|家|美元|美金|點|成|折|大關|檔)")
+_TP_BAD_PRE = re.compile(r"(?:EPS|eps|每股|營收|獲利|盈餘|稅後|淨利|股價|收盤|成交|現價|報價|漲至|跌至|站上|跌破|漲到)[^\d]{0,4}$")
+_TP_A = re.compile(r"目標價([^\d。！？!?|｜\n]{0,8}?)" + _TP_NUM + r"(萬)?")
+_TP_B = re.compile(_TP_NUM + r"(萬)?\s*元\s*(?:的)?目標價")
+_TP_CHG = re.compile(r"\s*元?\s*(?:降至|調降至|下修至|砍至|升至|調升至|上調至|上修至|調高至|調高到|降到|升到)\s*" + _TP_NUM)
+
+
+def _tp_ok(text: str, start: int, end: int, val: float, wan: bool, price: float | None) -> bool:
+    if wan:
+        val *= 10000
+    if _TP_BAD_UNIT.match(text[end:end + 4]):
+        return False
+    if _TP_BAD_PRE.search(text[max(0, start - 8):start]):
+        return False
+    if price and price > 0:
+        return 0.3 * price <= val <= 5 * price
+    return 5 <= val <= 100000
+
+
+def extract_target_price(text: str, price: float | None = None) -> str:
+    """嚴格擷取目標價（回傳字串，無則空字串）。
+    要求「目標價」緊鄰數字（A: 目標價+≤8 非數字字元+數字；B: 數字+元+目標價），
+    排除數字後接 %/倍/年/次/字頭/億/張 等單位、數字前接 EPS/營收/股價 等，
+    並以現價（若提供）限制 0.3~5 倍；多個候選取第一個通過者；「A元降至B元」取新值。"""
+    text = text or ""
+    cands = []
+    for m in _TP_A.finditer(text):
+        cands.append((m.start(), m.start(2), m.end(), m))
+    for m in _TP_B.finditer(text):
+        cands.append((m.start(), m.start(1), m.end() - len(m.group(0)) + len(m.group(0).split("元")[0]), m))
+    for _, ns, ne, m in sorted(cands, key=lambda c: c[0]):
+        if m.re is _TP_A:
+            ip, fp, wan = m.group(2), m.group(3) or "", m.group(4)
+            ne = m.end() - (1 if wan else 0)
+        else:
+            ip, fp, wan = m.group(1), m.group(2) or "", m.group(3)
+            ne = m.start(3) if wan else m.start() + len(m.group(1)) + len(fp)
+            ns = m.start(1)
+        s = ip.replace(",", "") + fp
+        try:
+            v = float(s)
+        except ValueError:
+            continue
+        if not _tp_ok(text, ns, ne + (1 if wan else 0), v, bool(wan), price):
+            continue
+        ch = _TP_CHG.match(text, m.end()) if m.re is _TP_A else None
+        if ch:
+            v2 = float((ch.group(1).replace(",", "")) + (ch.group(2) or ""))
+            if _tp_ok(text, ch.start(1), ch.end(), v2, False, price):
+                return f"{v2:g}"
+        return f"{v * (10000 if wan else 1):g}"
+    return ""

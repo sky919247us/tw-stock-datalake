@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import Any
 
 from .sources import twse
@@ -152,6 +153,145 @@ async def _etf_review_events() -> list[dict]:
     return await cached("home:etf_review_cal", 3600, fetch) or {"events": [], "next_index": []}
 
 
+# ---------------------------------------------------------------- 美國經濟數據（cat="us"）
+_US_TTL = 12 * 3600
+_MONTHS = {m: i + 1 for i, m in enumerate(
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"])}
+
+
+def _et_to_tw(date_iso: str, hhmm: str) -> tuple[str, str]:
+    """美東時間（含夏令）轉台灣時間，回 (date, 'HH:MM')。"""
+    from zoneinfo import ZoneInfo
+    y, mo, d = map(int, date_iso.split("-"))
+    h, mi = map(int, hhmm.split(":"))
+    t = dt.datetime(y, mo, d, h, mi, tzinfo=ZoneInfo("America/New_York")).astimezone(ZoneInfo("Asia/Taipei"))
+    return t.date().isoformat(), t.strftime("%H:%M")
+
+
+def _hm12(s: str) -> str:
+    m = re.match(r"\s*(\d{1,2}):(\d{2})\s*([AP]M)", s or "", re.I)
+    if not m:
+        return ""
+    h = int(m.group(1)) % 12 + (12 if m.group(3).upper() == "PM" else 0)
+    return f"{h:02d}:{m.group(2)}"
+
+
+def _prev_month(date_iso: str) -> int:
+    m = int(date_iso[5:7]) - 1
+    return m or 12
+
+
+def _us_ev(date_iso: str, hhmm: str, title: str, detail: str, src: str) -> dict:
+    d, t = _et_to_tw(date_iso, hhmm)
+    return {"date": d, "time": t, "cat": "us", "title": title, "detail": detail, "src": src}
+
+
+async def _us_fomc() -> list[dict]:
+    """聯準會 FOMC 行事曆頁：會期最後一天 14:00 ET 公布利率決議。"""
+    async def fetch():
+        html = (await _get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm")).text
+        out = []
+        parts = re.split(r"(\d{4}) FOMC Meetings", html)
+        for i in range(1, len(parts) - 1, 2):
+            year = int(parts[i])
+            for mon, days in re.findall(
+                    r'fomc-meeting__month[^>]*><strong>([A-Za-z/]+)</strong>.*?fomc-meeting__date[^>]*>\s*([\d\s\-*]+?)\s*</div>',
+                    parts[i + 1], re.S):
+                mon = mon.split("/")[-1]
+                nums = re.findall(r"\d+", days)
+                if mon not in _MONTHS or not nums:
+                    continue
+                # 跨月會期（如 Apr/May 30-1）：月份取最後一段，日取最後一個數字
+                d = f"{year}-{_MONTHS[mon]:02d}-{int(nums[-1]):02d}"
+                note = "（含經濟預測摘要）" if "*" in days else ""
+                out.append(_us_ev(d, "14:00", "美國 FOMC 利率決議", f"聯準會 FOMC 會期 {days.strip()} {mon} {year}，決議於美東 14:00 公布；14:30 主席記者會{note}", "Fed"))
+        return out
+    return await cached("home:us_fomc", _US_TTL, fetch) or []
+
+
+async def _us_bea() -> list[dict]:
+    """BEA 發布時程：GDP（初估/修正/終值）、個人所得與支出（含 PCE 物價）。日期無年份，採當年。"""
+    async def fetch():
+        html = (await _get("https://www.bea.gov/news/schedule/full")).text
+        year = dt.date.today().year
+        out = []
+        for date_s, tm, title in re.findall(r'release-date">([^<]+)</div>\s*<small[^>]*>([^<]*)</small>.*?release-title[^>]*>([^<]*)<', html, re.S):
+            m = re.match(r"([A-Za-z]+)\s+(\d{1,2})", date_s.strip())
+            title = " ".join(title.split())
+            if not m or m.group(1) not in _MONTHS:
+                continue
+            d = f"{year}-{_MONTHS[m.group(1)]:02d}-{int(m.group(2)):02d}"
+            hm = _hm12(tm) or "08:30"
+            g = re.match(r"(?:GDP \((Advance|Second|Third) Estimate\)|Gross Domestic Product),?.*?(\d)(?:st|nd|rd|th) Quarter (\d{4})", title)
+            if g:
+                kind = {"Advance": "初估", "Second": "修正值", "Third": "終值"}.get(g.group(1), "")
+                out.append(_us_ev(d, hm, f"美國 GDP{kind}（{g.group(3)} Q{g.group(2)}）", f"BEA：{title}", "BEA"))
+                continue
+            p = re.match(r"Personal Income and Outlays, ([A-Za-z]+) (\d{4})$", title)
+            if p and p.group(1) in _MONTHS:
+                out.append(_us_ev(d, hm, f"美國 PCE 物價（{_MONTHS[p.group(1)]}月）", f"BEA：{title}（含核心 PCE，聯準會偏好的通膨指標）", "BEA"))
+        return out
+    return await cached("home:us_bea", _US_TTL, fetch) or []
+
+
+async def _us_census() -> list[dict]:
+    """Census 經濟指標行事曆：零售銷售（Advance Monthly Sales）。"""
+    async def fetch():
+        html = (await _get("https://www.census.gov/economic-indicators/calendar-listview.html")).text
+        out = []
+        for title, date_s, tm, ref in re.findall(
+                r'<td[^>]*><a [^>]*>([^<]*Advance Monthly Sales for Retail[^<]*)</a></td>\s*<td[^>]*>([^<]+)</td>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>', html):
+            m = re.match(r"([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})", date_s.strip())
+            r = re.match(r"([A-Za-z]+)\s+\d{4}", ref.strip())
+            if not m or m.group(1) not in _MONTHS or not r or r.group(1) not in _MONTHS:
+                continue
+            d = f"{m.group(3)}-{_MONTHS[m.group(1)]:02d}-{int(m.group(2)):02d}"
+            out.append(_us_ev(d, _hm12(tm) or "08:30", f"美國零售銷售（{_MONTHS[r.group(1)]}月）", f"Census：{title.strip()}，{ref.strip()}", "Census"))
+        return out
+    return await cached("home:us_census", _US_TTL, fetch) or []
+
+
+async def _us_ff() -> list[dict]:
+    """faireconomy 本週 JSON：補 CPI、非農（BLS 官網擋機器存取，只能取得本週）。參考月份＝發布月的前一月。"""
+    async def fetch():
+        rows = (await _get("https://nfs.faireconomy.media/ff_calendar_thisweek.json")).json()
+        out = []
+        for e in rows:
+            if e.get("country") != "USD":
+                continue
+            name = e.get("title", "")
+            if name == "CPI y/y":
+                label = "CPI"
+            elif name == "Non-Farm Employment Change":
+                label = "非農就業"
+            else:
+                continue
+            t = dt.datetime.fromisoformat(e["date"])  # 帶 -05:00/-04:00 offset
+            d, hm = t.date().isoformat(), t.strftime("%H:%M")
+            ev = _us_ev(d, hm, f"美國 {label}（{_prev_month(d)}月）",
+                        f"{name}｜預期 {e.get('forecast') or '—'}｜前值 {e.get('previous') or '—'}（參考月份依發布月推算）", "faireconomy")
+            out.append(ev)
+        return out
+    return await cached("home:us_ff", _US_TTL, fetch) or []
+
+
+async def us_events() -> list[dict]:
+    """各來源各自失敗不互相影響；FOMC/GDP/PCE/零售銷售取自官方時程，CPI/非農僅本週。"""
+    res = []
+    for fn in (_us_fomc, _us_bea, _us_census, _us_ff):
+        try:
+            res += await fn()
+        except Exception as e:
+            print(f"[home_impl] {fn.__name__} 失敗: {e!r}")
+    seen, out = set(), []
+    for e in res:
+        k = (e["date"], e["title"])
+        if k not in seen:
+            seen.add(k)
+            out.append(e)
+    return out
+
+
 async def calendar(days: int = 90) -> dict[str, Any]:
     today = dt.date.today()
     frm, to = today.isoformat(), (today + dt.timedelta(days=days)).isoformat()
@@ -172,8 +312,9 @@ async def calendar(days: int = 90) -> dict[str, Any]:
         events.append({"date": d, "time": "", "cat": "exdiv", "title": f"除權息 {len(lines)} 檔", "detail": "\n".join(lines)})
     etf = await _etf_review_events()
     events += [e for e in etf["events"] if frm <= e["date"] <= to]
+    events += [e for e in await us_events() if frm <= e["date"] <= to]
     events.sort(key=lambda e: (e["date"], e["cat"] != "idx", e["time"]))
     return {"from": frm, "to": to, "events": events,
             "next_index": sorted((x for x in etf["next_index"] if x["date"] >= frm), key=lambda x: x["date"]),
             "sources": {"exdiv": "證交所 TWT48U、櫃買除權息預告", "idx": "tw-stock-datalake 季審預測",
-                        "us": "美國經濟數據尚未收錄"}}
+                        "us": "聯準會 FOMC 行事曆、BEA 發布時程（GDP/PCE）、Census 經濟指標（零售銷售）、faireconomy 本週行事曆（CPI/非農；BLS 官網擋機器存取，故僅本週）"}}

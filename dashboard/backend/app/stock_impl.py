@@ -593,18 +593,18 @@ async def reports(code: str) -> dict:
     m = await meta(code)
     name = m.get("name", "")
     news = await google_news(f"{code} {name} 目標價".strip())
+    from .events_impl import extract_target_price
+    try:
+        price = (await sql("SELECT close FROM price WHERE code=? AND close > 0 ORDER BY date DESC LIMIT 1", [code]) or [{}])[0].get("close")
+    except Exception:
+        price = None
     items, others = [], []
     for n in news or []:
         text = n["title"] + " " + n["summary"]
-        tp = None
-        for pat in (r"目標價[^\d]{0,8}(\d[\d,]*(?:\.\d+)?)(?![\d,.]*\s*(?:年|%|％|倍))",
-                    r"(\d[\d,]*(?:\.\d+)?)\s*元?\s*目標價"):
-            tp = re.search(pat, text)
-            if tp:
-                break
+        tp = extract_target_price(text, price)
         broker = next((b for b in _BROKERS if b in text), "投顧" if "投顧" in text else "法人")
         row = {"title": n["title"], "source": n["source"], "date": n["date"][:10], "url": n["url"],
-               "summary": n["summary"], "target_price": tp.group(1) if tp else "", "broker": broker}
+               "summary": n["summary"], "target_price": tp, "broker": broker}
         relevant = code in text or (name and name in text)
         (items if tp and relevant else others).append(row)
     return {"code": code, "name": name, "count": len(items), "items": items[:20], "others": others[:10],

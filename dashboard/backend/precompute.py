@@ -31,8 +31,12 @@ def export_recent(st, blob) -> None:
     with st._lock:
         st._connect().execute(f"""COPY (
             SELECT p.date, p.market, p.code, p.name, p.open, p.high, p.low, p.close, p.volume,
-                   i.foreign_net, i.trust_net, i.dealer_net, i.total_net
+                   i.foreign_net, i.trust_net, i.dealer_net, i.total_net,
+                   m.margin_balance, m.margin_change, m.short_balance, m.short_change,   -- 張
+                   t.daytrade_volume, t.daytrade_ratio                                   -- 股、%
             FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date
+            LEFT JOIN margin m ON m.code=p.code AND m.date=p.date AND m.market=p.market
+            LEFT JOIN daytrade t ON t.code=p.code AND t.date=p.date AND t.market=p.market
             WHERE p.date >= CAST('{since}' AS DATE)
             ORDER BY p.code, p.date) TO '{path}' (FORMAT PARQUET, COMPRESSION ZSTD)""")
     with open(path, "rb") as f:

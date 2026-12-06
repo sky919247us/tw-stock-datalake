@@ -2,7 +2,7 @@
 
 需要環境變數 R2_ACCOUNT_ID、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY、R2_BUCKET；
 或設 DATALAKE_LOCAL=<本機 lake 目錄> 改讀本機 Parquet。
-datalake 目前沒有融資融券、當沖資料，對應欄位回 None。
+融資融券（margin/short，張）與當沖（day_trading，張）來自 margin / daytrade view；無資料回 None。
 """
 from __future__ import annotations
 
@@ -67,6 +67,18 @@ class DatalakeStore(MemoryStore):
         con.sql("""CREATE VIEW price AS SELECT date, market, code, name, open, high, low, close, volume FROM recent""")
         con.sql("""CREATE VIEW insti AS SELECT date, market, code, name, foreign_net, trust_net, dealer_net, total_net
                    FROM recent WHERE total_net IS NOT NULL""")
+        cols = {r[0] for r in con.sql("DESCRIBE recent").fetchall()}
+        if "margin_change" in cols:
+            con.sql("""CREATE VIEW margin AS SELECT date, market, code, margin_balance, margin_change,
+                       short_balance, short_change FROM recent WHERE margin_balance IS NOT NULL""")
+            con.sql("""CREATE VIEW daytrade AS SELECT date, market, code, daytrade_volume, daytrade_ratio
+                       FROM recent WHERE daytrade_volume IS NOT NULL""")
+        else:  # 舊版 recent.parquet 無融資券／當沖欄位
+            con.sql("""CREATE VIEW margin AS SELECT CAST(NULL AS TIMESTAMP) AS date, '' AS market, '' AS code,
+                       NULL::DOUBLE AS margin_balance, NULL::DOUBLE AS margin_change,
+                       NULL::DOUBLE AS short_balance, NULL::DOUBLE AS short_change WHERE false""")
+            con.sql("""CREATE VIEW daytrade AS SELECT CAST(NULL AS TIMESTAMP) AS date, '' AS market, '' AS code,
+                       NULL::DOUBLE AS daytrade_volume, NULL::DOUBLE AS daytrade_ratio WHERE false""")
         self._con = con
         return True
 
@@ -120,8 +132,11 @@ class DatalakeStore(MemoryStore):
         rows = self.sql("""SELECT strftime(CAST(p.date AS DATE), '%Y-%m-%d') AS date,
                    round(i.foreign_net/1000) AS "foreign", round(i.trust_net/1000) AS trust,
                    round(i.dealer_net/1000) AS dealer, round(i.total_net/1000) AS total,
-                   NULL AS margin, NULL AS short, NULL AS day_trading, p.close
+                   m.margin_change AS margin, m.short_change AS short,           -- 張
+                   round(t.daytrade_volume/1000) AS day_trading, p.close          -- 當沖成交張數（前端單位：張）
             FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date
+            LEFT JOIN margin m ON m.code=p.code AND m.date=p.date AND m.market=p.market
+            LEFT JOIN daytrade t ON t.code=p.code AND t.date=p.date AND t.market=p.market
             WHERE p.code=? AND p.close IS NOT NULL ORDER BY p.date DESC LIMIT ?""", [code, days])
         return rows[::-1]
 
