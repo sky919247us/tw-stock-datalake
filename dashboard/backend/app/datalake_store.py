@@ -134,7 +134,7 @@ class DatalakeStore(MemoryStore):
                    round(i.dealer_net/1000) AS dealer, round(i.total_net/1000) AS total,
                    m.margin_change AS margin, m.short_change AS short,           -- 張
                    round(t.daytrade_volume/1000) AS day_trading, p.close          -- 當沖成交張數（前端單位：張）
-            FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date
+            FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date AND i.market=p.market
             LEFT JOIN margin m ON m.code=p.code AND m.date=p.date AND m.market=p.market
             LEFT JOIN daytrade t ON t.code=p.code AND t.date=p.date AND t.market=p.market
             WHERE p.code=? AND p.close IS NOT NULL ORDER BY p.date DESC LIMIT ?""", [code, days])

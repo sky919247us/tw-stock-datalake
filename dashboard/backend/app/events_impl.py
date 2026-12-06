@@ -382,17 +382,63 @@ def _tp_ok(text: str, start: int, end: int, val: float, wan: bool, price: float 
     return 5 <= val <= 100000
 
 
-def extract_target_price(text: str, price: float | None = None) -> str:
+_TP_CLAUSE_SEP = re.compile(r"[，,。！!？?｜|、；;\s]+")
+_TP_GENERIC = {"最高", "最低", "逾", "到", "至", "新高", "合理價", "每股", "上看", "看好", "買進", "目標價", "評等", "維持"}
+_TP_OTHER_B = re.compile(r"(?:喊|給|看|估|列)([一-鿿]{2,5})$")
+_TP_VERB = r"(?:上看|喊到|喊|看|調升至|調降至|調高至|下修至|上修至)"
+
+
+def _tp_clause(text: str, pos: int) -> tuple[int, int]:
+    """回傳 pos 所在子句的 [start, end)。"""
+    st = 0
+    for m in _TP_CLAUSE_SEP.finditer(text):
+        if m.end() <= pos:
+            st = m.end()
+        elif m.start() >= pos:
+            return st, m.start()
+    return st, len(text)
+
+
+def _tp_name_pos(text: str, name: str, code: str) -> list[int]:
+    ps = []
+    if code:
+        ps += [m.start() for m in re.finditer(rf"(?<!\d){re.escape(code)}(?!\d)", text)]
+    if name and len(name) >= 2:
+        ps += [m.start() for m in re.finditer(re.escape(name), text)]
+    return sorted(ps)
+
+
+def extract_target_price(text: str, price: float | None = None, name: str = "", code: str = "") -> str:
     """嚴格擷取目標價（回傳字串，無則空字串）。
     要求「目標價」緊鄰數字（A: 目標價+≤8 非數字字元+數字；B: 數字+元+目標價），
     排除數字後接 %/倍/年/次/字頭/億/張 等單位、數字前接 EPS/營收/股價 等，
-    並以現價（若提供）限制 0.3~5 倍；多個候選取第一個通過者；「A元降至B元」取新值。"""
+    並以現價（若提供）限制 0.3~5 倍；多個候選取第一個通過者；「A元降至B元」取新值。
+    若提供 name/code 且文中出現本股：
+      1) 文含「目標價」時，本股名後 8 字內「喊/看/上看/調升至…N元」優先；
+      2) 候選所在子句無本股、但本股在別句，且該子句有「」『』或「喊+他名+數字元目標價」→ 視為他股略過；
+      3) 其餘依（子句含本股優先、距本股最近、位置）排序。"""
     text = text or ""
+    npos = _tp_name_pos(text, name, code)
+    keys = [k for k in (name if name and len(name) >= 2 else "", code) if k]
+    if npos and "目標價" in text:
+        vp = re.compile("(?:" + "|".join(re.escape(k) for k in keys) + r")([^\d，,。！!？?｜|、；;\s]{0,8}?)" + _TP_VERB
+                        + r"\s*" + _TP_NUM + r"(萬)?\s*元")
+        for m in vp.finditer(text):
+            if re.search(r"EPS|eps|營收|獲利|股價|殖利率|毛利|本益比|漲幅", m.group(1)):
+                continue
+            ip, fp, wan = m.group(2), m.group(3) or "", m.group(4)
+            try:
+                v = float(ip.replace(",", "") + fp)
+            except ValueError:
+                continue
+            if _tp_ok(text, m.start(2), m.end(3) if m.group(3) else m.end(2), v, bool(wan), price):
+                return f"{v * (10000 if wan else 1):g}"
     cands = []
     for m in _TP_A.finditer(text):
         cands.append((m.start(), m.start(2), m.end(), m))
     for m in _TP_B.finditer(text):
         cands.append((m.start(), m.start(1), m.end() - len(m.group(0)) + len(m.group(0).split("元")[0]), m))
+    scored = []
     for _, ns, ne, m in sorted(cands, key=lambda c: c[0]):
         if m.re is _TP_A:
             ip, fp, wan = m.group(2), m.group(3) or "", m.group(4)
@@ -409,9 +455,25 @@ def extract_target_price(text: str, price: float | None = None) -> str:
         if not _tp_ok(text, ns, ne + (1 if wan else 0), v, bool(wan), price):
             continue
         ch = _TP_CHG.match(text, m.end()) if m.re is _TP_A else None
+        res = f"{v * (10000 if wan else 1):g}"
         if ch:
             v2 = float((ch.group(1).replace(",", "")) + (ch.group(2) or ""))
             if _tp_ok(text, ch.start(1), ch.end(), v2, False, price):
-                return f"{v2:g}"
-        return f"{v * (10000 if wan else 1):g}"
-    return ""
+                res = f"{v2:g}"
+        if not npos:
+            return res
+        cs, ce = _tp_clause(text, ns)
+        in_clause = any(cs <= p < ce for p in npos)
+        if not in_clause:
+            pre = text[cs:ns]
+            if re.search(r"[「『][^」』]*(?:大廠|龍頭|廠|概念股|業者|公司|代工|檔)[^」』]*[」』]", pre):
+                continue
+            pm = _TP_OTHER_B.search(pre[:pre.rfind("目標價")] if m.re is _TP_A and "目標價" in pre else pre)
+            if pm and pm.group(1) not in _TP_GENERIC and not any(k in pm.group(1) for k in keys):
+                continue
+        dist = min(abs(p - ns) for p in npos)
+        scored.append((0 if in_clause else 1, dist, ns, res))
+    if not scored:
+        return ""
+    scored.sort()
+    return scored[0][3]

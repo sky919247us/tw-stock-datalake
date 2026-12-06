@@ -34,7 +34,7 @@ def export_recent(st, blob) -> None:
                    i.foreign_net, i.trust_net, i.dealer_net, i.total_net,
                    m.margin_balance, m.margin_change, m.short_balance, m.short_change,   -- 張
                    t.daytrade_volume, t.daytrade_ratio                                   -- 股、%
-            FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date
+            FROM price p LEFT JOIN insti i ON i.code=p.code AND i.date=p.date AND i.market=p.market
             LEFT JOIN margin m ON m.code=p.code AND m.date=p.date AND m.market=p.market
             LEFT JOIN daytrade t ON t.code=p.code AND t.date=p.date AND t.market=p.market
             WHERE p.date >= CAST('{since}' AS DATE)

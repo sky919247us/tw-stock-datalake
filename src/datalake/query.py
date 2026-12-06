@@ -12,7 +12,8 @@ Python 內使用：
   twse_price, twse_insti, twse_valuation, twse_foreign, tpex_price, tpex_insti
 整理後的 view（數值已轉型）：
   price      date, market, code, name, open, high, low, close, volume
-  insti      date, market, code, name, foreign_net, trust_net, dealer_net, total_net   （股數）
+  insti      date, market, code, name, foreign_net, trust_net, dealer_net, total_net   （股數；上市＋上櫃，
+             上櫃取 買賣超股數=外資及陸資(不含外資自營商)、_4=投信、_7=自營商合計）
   valuation  date, code, name, pe, dividend_yield, pb
   shares     date, code, name, shares, foreign_pct, foreign_limit_pct                  （上市每日發行股數與外資持股）
   margin     date, market, code, margin_balance, margin_change, short_balance, short_change   （單位：張）
@@ -78,7 +79,11 @@ def connect(local: str | None = None) -> duckdb.DuckDBPyConnection:
         SELECT date, 'TWSE' AS market, "證券代號" AS code, "證券名稱" AS name,
                {_num('外陸資買賣超股數(不含外資自營商)')} AS foreign_net, {_num('投信買賣超股數')} AS trust_net,
                {_num('自營商買賣超股數')} AS dealer_net, {_num('三大法人買賣超股數')} AS total_net
-        FROM twse_insti""")
+        FROM twse_insti
+        UNION ALL
+        SELECT date, 'TPEx', "代號", "名稱",
+               {_num('買賣超股數')}, {_num('買賣超股數_4')}, {_num('買賣超股數_7')}, {_num('三大法人買賣超股數合計')}
+        FROM tpex_insti""")
     con.sql(f"""CREATE OR REPLACE VIEW valuation AS
         SELECT date, "證券代號" AS code, "證券名稱" AS name, {_num('本益比')} AS pe,
                {_num('殖利率(%)')} AS dividend_yield, {_num('股價淨值比')} AS pb

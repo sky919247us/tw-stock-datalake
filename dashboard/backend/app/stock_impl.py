@@ -601,7 +601,7 @@ async def reports(code: str) -> dict:
     items, others = [], []
     for n in news or []:
         text = n["title"] + " " + n["summary"]
-        tp = extract_target_price(text, price)
+        tp = extract_target_price(text, price, name, code)
         broker = next((b for b in _BROKERS if b in text), "投顧" if "投顧" in text else "法人")
         row = {"title": n["title"], "source": n["source"], "date": n["date"][:10], "url": n["url"],
                "summary": n["summary"], "target_price": tp, "broker": broker}
