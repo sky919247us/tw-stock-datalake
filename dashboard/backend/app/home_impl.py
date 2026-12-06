@@ -275,10 +275,41 @@ async def _us_ff() -> list[dict]:
     return await cached("home:us_ff", _US_TTL, fetch) or []
 
 
+async def _us_fred() -> list[dict]:
+    """FRED 網頁行事曆（免金鑰，robots 允許，Crawl-delay 1）：CPI（rid=10）、非農（rid=50）今天之後的發布日。
+    FRED 通常只收錄下一次發布，無法涵蓋 90 天；時間為美國中部時間（CT）。"""
+    import asyncio
+    from zoneinfo import ZoneInfo
+
+    async def fetch():
+        today = dt.date.today()
+        vs, ve = today.isoformat(), (today + dt.timedelta(days=130)).isoformat()
+        out = []
+        for i, (rid, label) in enumerate(((10, "CPI"), (50, "非農就業"))):
+            if i:
+                await asyncio.sleep(1.1)  # 遵守 Crawl-delay: 1
+            html = (await _get(f"https://fred.stlouisfed.org/releases/calendar?rid={rid}&vs={vs}&ve={ve}&view=year&od=asc", headers={"User-Agent": "tw-dashboard/1.0 (python-httpx)"})).text
+            for date_s, tm in re.findall(
+                    r'font-weight: bold;">\s*[A-Za-z]+day ([A-Za-z]+ \d{1,2}, \d{4})\s*</span>.*?<td nowrap[^>]*>\s*([^<]*?)\s*</td>\s*<td[^>]*>\s*<a href="/release\?rid=' + str(rid) + '"',
+                    html, re.S):
+                d0 = dt.datetime.strptime(date_s, "%B %d, %Y").date()
+                if d0 <= today:
+                    continue
+                hm = _hm12(tm) or "07:30"
+                h, mi = map(int, hm.split(":"))
+                et = dt.datetime(d0.year, d0.month, d0.day, h, mi, tzinfo=ZoneInfo("America/Chicago")).astimezone(ZoneInfo("America/New_York"))
+                d = et.date().isoformat()
+                out.append(_us_ev(d, et.strftime("%H:%M"), f"美國 {label}（{_prev_month(d)}月）",
+                                  f"FRED 發布行事曆：{'Consumer Price Index' if rid == 10 else 'Employment Situation'}，美東 {et.strftime('%H:%M')}（參考月份依發布月推算）", "FRED"))
+        return out
+    return await cached("home:us_fred", _US_TTL, fetch) or []
+
+
 async def us_events() -> list[dict]:
-    """各來源各自失敗不互相影響；FOMC/GDP/PCE/零售銷售取自官方時程，CPI/非農僅本週。"""
+    """各來源各自失敗不互相影響；FOMC/GDP/PCE/零售銷售取自官方時程，CPI/非農取 ff 本週＋FRED 下一次發布。
+    ff 排在 FRED 前，同日同標題只留 ff（含預期／前值）。"""
     res = []
-    for fn in (_us_fomc, _us_bea, _us_census, _us_ff):
+    for fn in (_us_fomc, _us_bea, _us_census, _us_ff, _us_fred):
         try:
             res += await fn()
         except Exception as e:
