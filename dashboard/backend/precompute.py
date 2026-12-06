@@ -127,6 +127,7 @@ def export_market_history(blob) -> None:
 
 def main() -> int:
     os.environ["DATALAKE_MODE"] = "full"  # 預算一律讀完整 datalake
+    os.environ.setdefault("DATALAKE_DAYS", "450")  # 只讀近 450 天所在年度（本益比要 400 天、近一年價量）
     st = DatalakeStore()
     blob = open_blob_store()
     failed = []

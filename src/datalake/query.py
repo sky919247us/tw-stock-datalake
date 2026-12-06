@@ -40,9 +40,20 @@ def connect(local: str | None = None) -> duckdb.DuckDBPyConnection:
             KEY_ID '{os.environ["R2_ACCESS_KEY_ID"]}', SECRET '{os.environ["R2_SECRET_ACCESS_KEY"]}',
             ACCOUNT_ID '{os.environ["R2_ACCOUNT_ID"]}')""")
         base = f"r2://{os.environ['R2_BUCKET']}"
+    # DATALAKE_DAYS=N：只讀涵蓋最近 N 天的年度分區（掃 R2 全部歷史檔很慢）
+    recent = os.environ.get("DATALAKE_DAYS")
+    years = None
+    if recent:
+        import datetime as _dt
+        y0 = (_dt.date.today() - _dt.timedelta(days=int(recent))).year
+        years = list(range(y0, _dt.date.today().year + 1))
     for ds in DATASETS:
-        con.sql(f"""CREATE OR REPLACE VIEW {ds} AS
-            SELECT * FROM read_parquet('{base}/{ds}/year=*/*.parquet', union_by_name=true)""")
+        src = (f"'{base}/{ds}/year=*/*.parquet'" if not years else
+               "[" + ", ".join(f"'{base}/{ds}/year={y}/*.parquet'" for y in years) + "]")
+        try:
+            con.sql(f"CREATE OR REPLACE VIEW {ds} AS SELECT * FROM read_parquet({src}, union_by_name=true)")
+        except duckdb.Error:  # 例如新年度還沒有檔案：退回讀全部
+            con.sql(f"CREATE OR REPLACE VIEW {ds} AS SELECT * FROM read_parquet('{base}/{ds}/year=*/*.parquet', union_by_name=true)")
 
     con.sql(f"""CREATE OR REPLACE VIEW price AS
         SELECT date, 'TWSE' AS market, "證券代號" AS code, "證券名稱" AS name,
