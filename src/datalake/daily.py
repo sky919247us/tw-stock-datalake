@@ -85,6 +85,9 @@ def main(argv=None):
                 d -= dt.timedelta(days=1)
             days = [d]
     days = [d for d in days if d.weekday() < 5]
+    if not days and a.backfill:
+        print("回補已完成（游標已超過結束日），沒有要補的日期")
+        return
     if not days:
         print("指定日期是週末，沒有資料可抓", file=sys.stderr)
         sys.exit(1)
