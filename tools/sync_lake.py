@@ -15,7 +15,8 @@ import sys
 import time
 
 # 只同步資料集；dashboard/、_status/ 等不需要
-PREFIXES = ["twse_price/", "twse_insti/", "twse_valuation/", "twse_foreign/", "tpex_price/", "tpex_insti/"]
+PREFIXES = ["twse_price/", "twse_insti/", "twse_valuation/", "twse_foreign/", "tpex_price/", "tpex_insti/",
+            "twse_margin/", "tpex_margin/", "twse_daytrade/", "tpex_daytrade/"]
 
 
 def main() -> int:
