@@ -28,6 +28,9 @@ def run(st, blob) -> None:  # st 保留介面一致，未使用
              if old else today - dt.timedelta(days=BACKFILL_DAYS))
 
     async def fetch():
+        # 共用的 httpx client 綁在前一個 asyncio.run 的事件迴圈（已關閉），這裡重建
+        from app.sources import http
+        http._client = None
         end = await tabs_impl.latest_insti_date() or today
         await asyncio.sleep(GAP)
         ins, s = [], start
