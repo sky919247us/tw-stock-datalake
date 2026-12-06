@@ -32,11 +32,20 @@ async def chart(symbol: str, interval: str = "1d", rng: str = "6mo", events: str
     return await get_json(YAHOO_CHART.format(symbol=symbol), params=params)
 
 
-def parse_quote(payload: dict) -> dict:
-    """把 Yahoo chart 回應轉成前端 /api/global items[] 的格式。"""
+def parse_quote(payload: dict, last_session: bool = False) -> dict:
+    """把 Yahoo chart 回應轉成前端 /api/global items[] 的格式。
+    last_session=True：只取最後一段連續交易（間隔超過 2 小時視為休市分段）。"""
     res = payload["chart"]["result"][0]
     meta = res["meta"]
-    closes = [c for c in (res.get("indicators", {}).get("quote", [{}])[0].get("close") or []) if c is not None]
+    raw = res.get("indicators", {}).get("quote", [{}])[0].get("close") or []
+    pts = [(t, c) for t, c in zip(res.get("timestamp") or [], raw) if c is not None]
+    if last_session and pts:
+        i = len(pts) - 1
+        while i > 0 and pts[i][0] - pts[i - 1][0] <= 7200:
+            i -= 1
+        pts = pts[i:]
+    pts = pts[-48:] if not last_session else pts[::max(1, len(pts) // 48)][-48:]
+    closes = [c for _, c in pts]
     price = meta.get("regularMarketPrice")
     prev = meta.get("chartPreviousClose") or meta.get("previousClose")
     return {
@@ -46,7 +55,8 @@ def parse_quote(payload: dict) -> dict:
         "prev": prev,
         "change": None if price is None or prev is None else round(price - prev, 4),
         "change_pct": None if not prev else round((price - prev) / prev * 100, 2),
-        "spark": closes[-48:],
+        "spark": closes,
+        "spark_ts": [t for t, _ in pts],
     }
 
 

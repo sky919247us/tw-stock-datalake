@@ -21,6 +21,9 @@ async def api_global(force_refresh: int = 0):
     async def one(sym: str, label: str):
         try:
             q = yahoo.parse_quote(await yahoo.chart(sym, interval="5m", rng="1d"))
+            if not q.get("spark"):  # 週末／休市時 range=1d 沒有分時：改取最近一個交易時段
+                q2 = yahoo.parse_quote(await yahoo.chart(sym, interval="15m", rng="5d"), last_session=True)
+                q["spark"], q["spark_ts"] = q2["spark"], q2["spark_ts"]
         except Exception:
             return {"symbol": sym, "label": label, "available": False}
         q["label"] = label
