@@ -69,6 +69,8 @@ def main(argv=None):
     datasets = [x for x in a.datasets.split(",") if x]
 
     cursor_key = "_status/backfill_cursor.txt"
+    if a.datasets != ",".join(DATASETS):  # 只回補部分資料集時用獨立游標，不動全量回補的進度
+        cursor_key = f"_status/backfill_cursor_{a.datasets.replace(',', '_')}.txt"
     if a.backfill:
         d0, d1 = (dt.date.fromisoformat(x) for x in a.backfill)
         if a.resume and store.exists(cursor_key):

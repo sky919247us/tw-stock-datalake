@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily = 抓指定日（空白 = 最近一個已收盤的平日）；backfill = 回補區間"
+        description: "daily = 抓指定日（空白 = 最近一個已收盤的平日）；backfill = 回補區間；backfill_credit = 只回補近 400 天個股融資券與當沖並重算儀表板"
         type: choice
-        options: [daily, backfill]
+        options: [daily, backfill, backfill_credit]
         default: daily
       date:
         description: "daily 模式的日期 YYYY-MM-DD（可空白）"
@@ -57,8 +57,16 @@ jobs:
           pip install duckdb
           DATALAKE_DAYS=10 python -m datalake.query "SELECT market, max(date)::DATE AS latest, count(DISTINCT date) AS days, count(*) AS rows FROM price GROUP BY 1"
 
+      - name: 回補個股融資券與當沖（近 400 天）
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'backfill_credit'
+        working-directory: src
+        run: |
+          START=$(TZ=Asia/Taipei date -d '400 days ago' +%F)
+          END=$(TZ=Asia/Taipei date -d yesterday +%F)
+          python -m datalake.daily --backfill "$START" "$END" --datasets twse_margin,tpex_margin,twse_daytrade,tpex_daytrade --resume --max-minutes 330
+
       - name: 看盤儀表板預先計算（排行、籌碼／技術選股 → R2 dashboard/*.json）
-        if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
+        if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'daily' || inputs.mode == 'backfill_credit'))
         working-directory: dashboard/backend
         env:
           PYTHONPATH: ${{ github.workspace }}/src
