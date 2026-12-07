@@ -11,13 +11,22 @@ def _todo(name: str):
     raise HTTPException(501, f"{name}: 待接資料庫。回應格式見 api-samples/{name}.json")
 
 
+async def _sym(code: str) -> str:
+    """依上市／上櫃決定 Yahoo 代號（上櫃為 .TWO）。"""
+    try:
+        m = await impl.meta(code) or {}
+    except Exception:
+        m = {}
+    return yahoo.tw_symbol(code, m.get("market") or "TWSE")
+
+
 @router.get("/kline/{code}")
 async def kline(
     code: str,
     interval: str = Query("1d", pattern="^(1d|1wk|1mo)$"),
     range: str = Query("6mo", pattern="^(3mo|6mo|1y|2y|5y|10y|max)$"),
 ):
-    payload = await yahoo.chart(yahoo.tw_symbol(code), interval=interval, rng=range)
+    payload = await yahoo.chart(await _sym(code), interval=interval, rng=range)
     res = payload["chart"]["result"][0]
     q = res["indicators"]["quote"][0]
     ts = res.get("timestamp") or []
@@ -31,7 +40,7 @@ async def kline(
 
 @router.get("/intraday/{code}")
 async def intraday(code: str):
-    sym = yahoo.tw_symbol(code)
+    sym = await _sym(code)
     payload = await yahoo.chart(sym, interval="1m", rng="1d")
     res = payload["chart"]["result"][0]
     meta, q = res["meta"], res["indicators"]["quote"][0]
