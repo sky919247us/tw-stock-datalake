@@ -569,6 +569,7 @@ const TAB_SHORT_LABELS = {
   tabPtt: "股板閒聊",
   tabExdiv: "行事曆",
   tabEtfReview: "換股",
+  tabMacro: "總經",
   tabScreens: "選股",
   tabAlerts: "處置",
 };

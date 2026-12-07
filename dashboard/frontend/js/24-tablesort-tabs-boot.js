@@ -96,6 +96,8 @@ function loadTabDataIfNeeded(tabId, force = false) {
     loadAlerts(force);
   } else if (tabId === "tabEtfReview") {
     loadEtfRadar(force);
+  } else if (tabId === "tabMacro") {
+    loadMacro(force);
   } else if (tabId === "tabScreens") {
     if (currentPickSub === "tech") loadTechScreens(force);
     else if (currentPickSub === "combo") loadComboScreens(force);

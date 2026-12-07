@@ -305,11 +305,44 @@ async def _us_fred() -> list[dict]:
     return await cached("home:us_fred", _US_TTL, fetch) or []
 
 
+def _us_holidays(y: int) -> set[dt.date]:
+    """美國聯邦假日（含週末順延的補假）。"""
+    def nth(month, wd, n):  # 第 n 個星期 wd（0=一）；n=-1 為最後一個
+        if n > 0:
+            d = dt.date(y, month, 1)
+            d += dt.timedelta(days=(wd - d.weekday()) % 7)
+            return d + dt.timedelta(weeks=n - 1)
+        d = dt.date(y, month + 1, 1) - dt.timedelta(days=1) if month < 12 else dt.date(y, 12, 31)
+        return d - dt.timedelta(days=(d.weekday() - wd) % 7)
+
+    def obs(d):
+        return d - dt.timedelta(days=1) if d.weekday() == 5 else d + dt.timedelta(days=1) if d.weekday() == 6 else d
+    fixed = [obs(dt.date(y, m, d)) for m, d in ((1, 1), (6, 19), (7, 4), (11, 11), (12, 25))]
+    return set(fixed + [nth(1, 0, 3), nth(2, 0, 3), nth(5, 0, -1), nth(9, 0, 1), nth(10, 0, 2), nth(11, 3, 4)])
+
+
+async def _us_eia() -> list[dict]:
+    """EIA 每週石油狀況報告（WPSR）：慣例為週三 10:30 美東；該週週一至週三遇聯邦假日則順延至週四 11:00。
+    依慣例推算未來 4 週（非官方時程表），detail 註明。"""
+    today = dt.date.today()
+    out = []
+    wed = today + dt.timedelta(days=(2 - today.weekday()) % 7)
+    for i in range(4):
+        w = wed + dt.timedelta(weeks=i)
+        hol = _us_holidays(w.year) | _us_holidays(w.year - 1)
+        delayed = any((w - dt.timedelta(days=k)) in hol for k in range(3))
+        d, hhmm = (w + dt.timedelta(days=1), "11:00") if delayed else (w, "10:30")
+        out.append(_us_ev(d.isoformat(), hhmm, "美國 EIA 原油庫存",
+                          f"EIA 每週石油狀況報告（商業原油／汽油／餾分油庫存、煉油廠開工率）。依慣例推算：週三 10:30 美東"
+                          f"{'；本週遇美國假日，順延至週四 11:00 美東' if delayed else ''}（實際以 EIA 公告為準）", "EIA"))
+    return out
+
+
 async def us_events() -> list[dict]:
     """各來源各自失敗不互相影響；FOMC/GDP/PCE/零售銷售取自官方時程，CPI/非農取 ff 本週＋FRED 下一次發布。
     ff 排在 FRED 前，同日同標題只留 ff（含預期／前值）。"""
     res = []
-    for fn in (_us_fomc, _us_bea, _us_census, _us_ff, _us_fred):
+    for fn in (_us_fomc, _us_bea, _us_census, _us_ff, _us_fred, _us_eia):
         try:
             res += await fn()
         except Exception as e:
@@ -348,4 +381,4 @@ async def calendar(days: int = 90) -> dict[str, Any]:
     return {"from": frm, "to": to, "events": events,
             "next_index": sorted((x for x in etf["next_index"] if x["date"] >= frm), key=lambda x: x["date"]),
             "sources": {"exdiv": "證交所 TWT48U、櫃買除權息預告", "idx": "tw-stock-datalake 季審預測",
-                        "us": "聯準會 FOMC 行事曆、BEA 發布時程（GDP/PCE）、Census 經濟指標（零售銷售）、faireconomy 本週行事曆（CPI/非農；BLS 官網擋機器存取，故僅本週）"}}
+                        "us": "聯準會 FOMC 行事曆、BEA 發布時程（GDP/PCE）、Census 經濟指標（零售銷售）、faireconomy 本週行事曆（CPI/非農；BLS 官網擋機器存取，故僅本週）、EIA 原油庫存（依慣例推算）"}}

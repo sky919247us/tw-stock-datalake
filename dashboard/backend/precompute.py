@@ -143,7 +143,12 @@ def main() -> int:
     for name, fn in (("pe_history", lambda: export_pe_history(st, blob)), ("etf_holdings", lambda: export_etf_holdings(blob)),
                      ("market_history", lambda: export_market_history(blob)),
                      ("futures_history", lambda: __import__("precompute_futures").run(st, blob)),
-                     ("active_etf", lambda: __import__("precompute_active_etf").run(st, blob))):
+                     ("active_etf", lambda: __import__("precompute_active_etf").run(st, blob)),
+                     # 總經分頁：各自獨立，單項失敗不影響其他（後端沿用上次 JSON）
+                     ("macro_yields", lambda: __import__("precompute_macro_yields").run(st, blob)),
+                     ("macro_vol", lambda: __import__("precompute_macro_vol").run(st, blob)),
+                     ("macro_energy", lambda: __import__("precompute_macro_energy").run(st, blob)),
+                     ("macro_erp", lambda: __import__("precompute_macro_erp").run(st, blob))):
         try:
             fn()
         except Exception as e:

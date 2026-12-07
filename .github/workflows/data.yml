@@ -70,6 +70,7 @@ jobs:
         working-directory: dashboard/backend
         env:
           PYTHONPATH: ${{ github.workspace }}/src
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}  # 選填；未設定時總經能源改用免金鑰 bulk 檔
         run: |
           pip install -q -r requirements.txt
           python precompute.py

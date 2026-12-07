@@ -905,7 +905,7 @@
       top: 0;
       z-index: 60;
       display: grid;
-      grid-template-columns: repeat(13, minmax(0, 1fr));
+      grid-template-columns: repeat(14, minmax(0, 1fr));
       gap: 4px;
       padding: 8px 0 10px;
       margin: 0 0 12px;
@@ -946,7 +946,7 @@
     .tab-pane.active {
       display: block;
     }
-    @media (max-width: 1160px) and (min-width: 901px) {
+    @media (max-width: 1240px) and (min-width: 901px) {
       .main-nav-btn .tab-ico {
         display: none;
       }
@@ -1317,4 +1317,36 @@
 @media (max-width: 520px) {
   #tabEtfReview .er-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #tabEtfReview .er-chart { height: 200px; }
+}
+
+/* ===== 🌐 總經分頁 ===== */
+#tabMacro .mc-card { margin-bottom: 12px; overflow: hidden; }
+#tabMacro .mc-card h3 { font-size: 1rem; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+#tabMacro .mc-card h4 { font-size: 0.88rem; margin: 14px 0 4px; color: var(--text); font-weight: 600; }
+#tabMacro .mc-sub { color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+#tabMacro .mc-src { color: var(--muted); font-size: 0.74rem; margin-top: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+#tabMacro .mc-kpis { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 8px; }
+#tabMacro .mc-kpis > div { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: rgba(15, 23, 42, 0.35); min-width: 0; }
+#tabMacro .mc-kpis small { display: block; color: var(--muted); font-size: 0.74rem; }
+#tabMacro .mc-kpis b { font-size: 1.15rem; }
+#tabMacro .mc-hl { color: var(--accent); }
+#tabMacro .mc-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 10px; }
+#tabMacro .mc-tile { border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; background: rgba(15, 23, 42, 0.35); min-width: 0; font-size: 0.85rem; line-height: 1.55; }
+#tabMacro .mc-tile small { color: var(--muted); font-size: 0.76rem; }
+#tabMacro .mc-big { font-size: 1.25rem; font-weight: 700; margin: 2px 0; }
+#tabMacro .mc-pct { height: 5px; border-radius: 3px; background: var(--border); margin: 4px 0 2px; overflow: hidden; }
+#tabMacro .mc-pct i { display: block; height: 100%; background: linear-gradient(90deg, #34d399, #fbbf24, #f87171); }
+#tabMacro .mc-chart { width: 100%; overflow: hidden; }
+#tabMacro .mc-svg { display: block; width: 100%; height: auto; }
+#tabMacro .mc-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.74rem; color: var(--muted); margin: 4px 0; }
+#tabMacro .mc-leg i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+#tabMacro .mc-tag { display: inline-block; font-size: 0.7rem; padding: 0 6px; border-radius: 999px; margin-left: 4px; vertical-align: middle; }
+#tabMacro .mc-tag.warn { color: var(--up); background: var(--up-bg); }
+#tabMacro .mc-formula { font-size: 0.84rem; border-left: 3px solid var(--accent); padding: 4px 10px; margin: 6px 0 8px; line-height: 1.6; }
+#tabMacro .mc-table { width: 100%; font-size: 0.82rem; }
+#tabMacro .mc-table td, #tabMacro .mc-table th { text-align: right; padding: 4px 6px; }
+#tabMacro .mc-table td:first-child, #tabMacro .mc-table th:first-child { text-align: left; }
+@media (max-width: 520px) {
+  #tabMacro .mc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tabMacro .mc-grid { grid-template-columns: minmax(0, 1fr); }
 }

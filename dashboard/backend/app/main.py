@@ -16,11 +16,11 @@ from .datalake_store import available, DatalakeStore
 
 if available():
     db.use_store(DatalakeStore())  # 須在匯入 routers 之前，routers 以 from ..db import store 綁定
-from .routers import market, stock, screens, user  # noqa: E402
+from .routers import market, stock, screens, user, macro  # noqa: E402
 
 app = FastAPI(title="tw-stock-dashboard", docs_url="/_docs")
 
-for r in (market.router, stock.router, screens.router, user.router):
+for r in (market.router, stock.router, screens.router, user.router, macro.router):
     app.include_router(r, prefix="/api")
 
 @app.middleware("http")
