@@ -59,6 +59,23 @@ def snap(d: dt.date, cal: list[dt.date], fwd: bool):
 _px: dict = {}
 
 
+SPLIT_RATIOS = (2, 2.5, 4, 5, 10, 20)
+
+
+def _split_factors(df: pd.DataFrame) -> pd.Series:
+    """面額變更／分割還原（如 0050 2025-06-18 一拆四）。台股漲跌幅 ±10%，
+    開盤價 < 前收 0.55 倍且比值接近標準分割倍數（誤差 15%）即視為分割，當日因子 = 倍數。"""
+    prev = df.close.shift(1)
+    r = prev / df.open
+    out = pd.Series(1.0, index=df.index)
+    for i, v in r.items():
+        if pd.notna(v) and v > 1.8:
+            k = min(SPLIT_RATIOS, key=lambda x: abs(v / x - 1))
+            if abs(v / k - 1) < 0.15:
+                out[i] = float(k)
+    return out
+
+
 def prices(code: str, a: dt.date, b: dt.date) -> pd.DataFrame:
     frames = []
     for y, m in months_between(a, b):
@@ -83,6 +100,7 @@ def prices(code: str, a: dt.date, b: dt.date) -> pd.DataFrame:
             except Exception:
                 pass
     f = df.date.map(lambda x: ex.get((code, x), 1.0))
+    f = f * _split_factors(df)
     df["adj"] = f.cumprod()
     df["exdiv"] = f != 1.0
     return df

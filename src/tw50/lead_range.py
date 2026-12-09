@@ -50,6 +50,19 @@ def _px(code, pts, cache={}):
     return out
 
 
+def _mom(code, t20):
+    """T-40 開盤 → T-20 開盤 報酬（買進前一個月動能，T-21 收盤後即可得知）。"""
+    cal = trading_days(t20 - dt.timedelta(days=70), t20)
+    if len(cal) < 21:
+        return np.nan
+    t40 = cal[-21]
+    df = prices(code, t40, t20)
+    a, b = df[df.date == t40], df[df.date == t20]
+    if not len(a) or not len(b) or a.open.iloc[0] <= 0:
+        return np.nan
+    return float(b.open.iloc[0] * b.adj.iloc[0] / (a.open.iloc[0] * a.adj.iloc[0]) - 1)
+
+
 def _rets(code, pts):
     s, b = _px(code, pts), _px("0050", pts)
     o = {}
@@ -85,6 +98,7 @@ def collect_0050():
                 continue
             cands.append(dict(etf="0050", review=r["review"], code=c, name=name.get(c, c), rank=rank[c],
                               added=int(c in r["act_add"]), t1_pred=int(c in p1),
+                              mom=_mom(c, pts["T-20"]),
                               **{f"d_{k}": v for k, v in pts.items()}, **_rets(c, pts)))
         for c in r["members"]:
             rk = rank.get(c, 9999)
@@ -280,6 +294,54 @@ def cand_list(c, n):
             + "".join(out) + "</tbody></table>")
 
 
+MOM_TH = (0.0, 0.05, 0.10)
+STAKE = 10000
+
+
+def money_html(c50, N) -> str:
+    """每檔 1 萬元、T-20 開盤買、執行日開盤賣的實際損益（扣成本），以及動能篩選比較。"""
+    d = c50[c50.ret_execution.notna()].copy()
+    d["pnl"] = STAKE * d.ret_execution.map(net)
+    d["bmv"] = STAKE * d.bm_execution
+    b = d[d["rank"] <= N]
+    q = b.groupby("review").agg(n=("code", "size"), pnl=("pnl", "sum"), bmv=("bmv", "sum"))
+    rows = "".join(f"<tr><td>{k}</td><td class='num'>{int(r.n)}</td><td class='num'>{r.n*STAKE:,.0f}</td>"
+                   f"<td class='num {cl(r.pnl)}'>{r.pnl:+,.0f}</td><td class='num {cl(r.bmv)}'>{r.bmv:+,.0f}</td></tr>"
+                   for k, r in q.iterrows())
+    nq = len(q)
+    head = (f"<p>前 {N}：{nq} 季共 {len(b)} 檔次、投入 {len(b)*STAKE:,.0f} 元，<b class='{cl(b.pnl.sum())}'>總損益 {b.pnl.sum():+,.0f} 元</b>"
+            f"（{b.pnl.sum()/len(b)/STAKE:+.1%}），每季平均 {q.pnl.mean():+,.0f} 元，賺錢季 {(q.pnl>0).sum()}/{nq}；"
+            f"同額同期買 0050 損益 {b.bmv.sum():+,.0f} 元，勝過 0050 的季 {(q.pnl>q.bmv).sum()}/{nq}。</p>")
+    tbl = ("<table><thead><tr><th>季</th><th>檔數</th><th>投入</th><th>損益（扣成本）</th><th>同額買 0050</th></tr></thead><tbody>"
+           + rows + "</tbody></table>")
+    variants = [(f"前 {N}（基準）", b), ("前 35", d[d["rank"] <= 35])]
+    variants += [(f"前 {N} 且 動能 &gt; {t:.0%}", b[b.mom > t]) for t in MOM_TH]
+    variants.append((f"前 35 或（前 {N} 且 動能 &gt; 10%）", b[(b["rank"] <= 35) | (b.mom > 0.10)]))
+    ann = b.copy()
+    ann["pnl"] = np.where(ann.added == 1, ann.pnl, STAKE * ann["ret_ann+1"].map(net))
+    variants.append(("公告隔日賣掉未納入者", ann))
+    vr = []
+    for tag, s_ in variants:
+        g = s_.groupby("review").agg(pnl=("pnl", "sum"), bmv=("bmv", "sum"))
+        vr.append(f"<tr><td>{tag}</td><td class='num'>{len(s_)}</td><td class='num'>{len(g)}</td>"
+                  f"<td class='num {cl(s_.pnl.sum())}'>{s_.pnl.sum():+,.0f}</td><td class='num'>{s_.pnl.sum()/max(len(s_),1)/STAKE:+.1%}</td>"
+                  f"<td class='num'>{(s_.pnl>0).mean():.0%}</td><td class='num'>{(g.pnl>0).mean():.0%}</td>"
+                  f"<td class='num'>{(s_.pnl>s_.bmv).mean():.0%}</td><td class='num'>{s_.bmv.sum():+,.0f}</td></tr>")
+    vt = ("<table><thead><tr><th>方案</th><th>檔次</th><th>出手季</th><th>總損益</th><th>單檔平均</th><th>單檔勝率</th>"
+          "<th>季勝率</th><th>單檔贏 0050</th><th>同額 0050</th></tr></thead><tbody>" + "".join(vr) + "</tbody></table>")
+    ma, mn = b[b.added == 1].mom, b[b.added == 0].mom
+    return f"""<h2>每檔 1 萬元實際損益（T-20 開盤買 → 執行日開盤賣）</h2>
+<div class="card">{head}{tbl}<p class="sub">損益扣買賣手續費與證交稅；0050 對照不扣費。零股、股數取整未計。尚未到執行日的季不計。</p></div>
+<h2>提高勝率：加上買進前動能</h2>
+<div class="card">
+<p>動能 = T-40 開盤 → T-20 開盤 的還原報酬（買進前一個月漲幅，T-21 收盤即可得知，未用到未來資料）。
+帶內實際被納入者動能平均 {pct(ma.mean())}、中位 {pct(ma.median())}；未納入者平均 {pct(mn.mean())}、中位 {pct(mn.median())}——市場在 T-20 前就開始卡位，強勢股較可能是真的會被納入的。</p>
+{vt}
+<ul><li>動能 &gt; 10% 把單檔報酬與季勝率拉高，但出手季數與總損益變少；門檻是事後挑的，樣本 19 季，有過度配適風險。</li>
+<li>「公告後才砍未納入者」反而較差：未納入者多半在公告前已跌完，公告後再賣是賣在低點。</li></ul>
+</div>"""
+
+
 def advice_html(b50, ds, rec) -> str:
     """報告底部「買賣建議」：時點與選股規則，數字取自本頁回測。"""
     N = int(rec.N)
@@ -309,6 +371,7 @@ def advice_html(b50, ds, rec) -> str:
 精確 {pct(rec.prec,0,False)}；T-20→執行扣成本平均超額 {pct(rec.nmean_execution)}、中位 {pct(rec.med_execution)}、勝率 {pct(rec.win_execution,0,False)}。
 賺錢靠「被納入的那幾檔」撐起整籃（帶內納入股平均 {pct(rec.add_ex)}、未納入股平均 {pct(rec.non_ex)}），所以要整籃買、不要只挑一兩檔。</li>
 {cons}
+<li><b>提高勝率版：</b>前 {N} 中只買 T-40→T-20 已上漲超過 10% 的（見上節「提高勝率」表）；出手次數變少、單檔與季勝率較高。</li>
 <li>排除：manual_exclude 名單、全額交割／停止交易股、流動性太差的股票；排名用全部股數市值（自由流通率未建模）。</li>
 {dele}
 <li>009816 樣本只有 4 次，回測找不到穩定的區間，暫不建議套用同一套做法。</li>
@@ -338,7 +401,7 @@ def main():
     ser2 = [("mean_execution", "平均→執行", "#2fa37a"), ("med_execution", "中位→執行", "#1f6f50"),
             ("mean_cutoff", "平均→基準日", "#d9a23d"), ("med_cutoff", "中位→基準日", "#c2410c")]
     n_px_miss = int(c50.ex_cutoff.isna().sum())
-    advice = advice_html(b50, ds, rec)
+    advice = money_html(c50, N) + advice_html(b50, ds, rec)
     html_ = f"""<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>T-21 排名區間參考範圍回測</title><style>{CSS}</style></head><body><main>
 <h1>提前一個月：用「排名區間」代替精準預測</h1>
