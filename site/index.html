@@ -52,10 +52,12 @@ canvas{max-height:320px}
 #cmp .pill{margin:2px 2px 2px 0;font-weight:500}
 .hit{outline:2px solid currentColor;outline-offset:-1px}
 .lbl{font-size:.75rem;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin:0 0 16px;border-bottom:1px solid var(--line,#ddd)}.tabs a{padding:8px 14px;text-decoration:none;color:inherit;opacity:.65;border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:600}.tabs a.on{opacity:1;border-color:var(--accent,#2563eb);color:var(--accent,#2563eb)}
 </style>
 </head>
 <body>
 <main>
+  <nav class="tabs"><a href="index.html" class="on">季審預測</a><a href="lead_range.html">提前佈局回測</a></nav>
   <h1 style="display:flex;align-items:center;gap:10px"><img src="icon.png" alt="" width="40" height="40">台股 ETF 換股雷達</h1>
   <div class="sub">0050・009816 成分股季審預測與時機參考</div>
   <div class="sub" id="meta">載入中…</div>

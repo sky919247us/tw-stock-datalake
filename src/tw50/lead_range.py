@@ -342,6 +342,10 @@ def money_html(c50, N) -> str:
 </div>"""
 
 
+SITE_OUT = ROOT / "site" / "lead_range.html"
+SITE_NAV_CSS = '.tabs{display:flex;gap:6px;margin:0 0 16px;border-bottom:1px solid var(--line,#ddd)}.tabs a{padding:8px 14px;text-decoration:none;color:inherit;opacity:.65;border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:600}.tabs a.on{opacity:1;border-color:var(--accent,#2563eb);color:var(--accent,#2563eb)}'
+
+
 def advice_html(b50, ds, rec) -> str:
     """報告底部「買賣建議」：時點與選股規則，數字取自本頁回測。"""
     N = int(rec.N)
@@ -457,6 +461,10 @@ T-21（提前一個月）：納入召回 16/33、精確 16/21；刪除 16/33（r
 <footer>python -m tw50.lead_range；明細 reports/lead_range_candidates.csv</footer>
 </main></body></html>"""
     OUT.write_text(html_, encoding="utf-8")
+    # 網站分頁版（GitHub Pages site/）：加上頁籤導覽
+    site_nav = ('<style>' + SITE_NAV_CSS + '</style><nav class="tabs"><a href="index.html">季審預測</a>'
+                '<a href="lead_range.html" class="on">提前佈局回測</a></nav>')
+    SITE_OUT.write_text(html_.replace("<main>", "<main>" + site_nav, 1), encoding="utf-8")
     pd.set_option("display.width", 250)
     print(b50[["N", "per_q", "hit", "cand", "prec", "rec", "mean_execution", "med_execution", "win_execution", "nmean_execution",
                "bqwin_execution", "nmean_cutoff", "win_cutoff", "add_ex", "non_ex", "two_mean", "two_win"]].round(3).to_string())
