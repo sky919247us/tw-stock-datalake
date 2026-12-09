@@ -36,6 +36,15 @@ STD_PAR = (10.0, 5.0, 1.0, 2.5, 0.5, 20.0, 100.0)
 SLEEP = 2.5
 # announcements.csv 未收錄、取自新聞的實際結果（自由時報 2026-12-04 報導，非官方原文，未逐字核對 FTSE 公告）
 NEWS_0050 = {"2026Q4": ({"1301"}, {"2449"})}
+LEAD = 1   # 預測日 = 截止日往前第 LEAD 個交易日（1 = 前一交易日；21 = 用 T-21 收盤預測、T-20 開盤可進場）
+SUFFIX = ""
+
+
+def pred_date(cutoff: dt.date) -> dt.date:
+    d = cutoff
+    for _ in range(LEAD):
+        d = trading_on_or_before(d - dt.timedelta(days=1))
+    return d
 
 # ---------------------------------------------------------------- 價格（休市自動往前）
 
@@ -217,10 +226,46 @@ def _fill_suspended(px: pd.DataFrame, sh: pd.DataFrame, pred: dt.date) -> pd.Dat
     return pd.concat([px, *found], ignore_index=True) if found else px
 
 
+def _adjust_splits(sh: pd.DataFrame, px: pd.DataFrame, pred: dt.date) -> pd.DataFrame:
+    """季報後才面額變更（如 康霈* 2025/7 面額 5→0.5）：季報股數是舊面額的，預測日股價卻已是新面額。
+    條件：季報 股本÷現行面額 與 季報股數 差 f 倍（f≥2），且 預測日收盤 ÷ 季報期限日收盤 ≈ 1/f
+    （落在 0.5/f～2/f），則股數 ×f。面額變更若在預測日之後，股價未跌，不調整。"""
+    par = par_values()
+    sh = sh.copy()
+    sh["split_adj"] = 1.0
+    cap = {}
+    for y, s in {tuple(map(int, r.replace("Q", " ").split())) for r in sh.src}:
+        c = fetch_capital(y, s)
+        cap.update({(f"{y}Q{s}", k): v for k, v in zip(c.code, c.capital_k)})
+    close = dict(zip(px.code, px.close))
+    ref_px: dict[str, pd.DataFrame] = {}
+    for i, r in sh.iterrows():
+        p = par.get(r.code)
+        k = cap.get((r.src, r.code))
+        if not p or not k or not r.shares or r.code not in close or pd.isna(close[r.code]):
+            continue
+        f = k * 1000 / p / r.shares
+        if f < 1.8 or not any(abs(f / (a / b) - 1) < 0.02 for a in STD_PAR for b in STD_PAR):
+            continue  # 只認標準面額比（2、4、5、10、20…），排除增資／除權造成的非整數落差
+        if r.src not in ref_px:
+            y, s = map(int, r.src.replace("Q", " ").split())
+            ref_px[r.src] = _daily(trading_on_or_before(report_deadline(y, s)))
+        ref = ref_px[r.src]
+        old = ref.loc[ref.code == r.code, "close"]
+        if old.empty or pd.isna(old.iloc[0]) or old.iloc[0] <= 0:
+            continue
+        ratio = close[r.code] / old.iloc[0]
+        if 0.5 / f <= ratio <= 2 / f:
+            sh.at[i, "shares"] = r.shares * f
+            sh.at[i, "split_adj"] = f
+    return sh
+
+
 def universe(pred: dt.date) -> tuple[pd.DataFrame, str]:
     px = _daily(pred)
     sh, rep = pit_shares(pred)
     px = _fill_suspended(px, sh, pred)
+    sh = _adjust_splits(sh, px, pred)
     uni = px.merge(sh, on="code", how="inner")
     uni = uni[uni.close.notna() & (uni.shares > 0)].copy()
     uni["full_mcap"] = uni.close * uni.shares
@@ -237,7 +282,7 @@ def run_0050(quarters: list[tuple[int, int]]) -> list[dict]:
         qs = f"{y}Q{q}"
         rd = get_review_dates(y, q)
         cutoff = trading_on_or_before(rd.cutoff)
-        pred = trading_on_or_before(cutoff - dt.timedelta(days=1))
+        pred = pred_date(cutoff)
         uni, rep = universe(pred)
         members = members_0050(qs) if qs <= "2026Q3" else members_0050("2026Q4")
         res = apply_rules(uni, members, cfg)
@@ -280,7 +325,7 @@ def run_009816(reviews: list[tuple[int, int]]) -> list[dict]:
         ym = f"{y}-{m:02d}"
         td = tip_review_dates(y, m)
         cutoff = trading_on_or_before(td.cutoff)
-        pred = trading_on_or_before(cutoff - dt.timedelta(days=1))
+        pred = pred_date(cutoff)
         uni, elig, rep = tip_top(pred)
         top = list(elig.code.head(50))
         real = y >= 2026
@@ -359,7 +404,7 @@ def _pct(a, b):
 def write_report(r50: list[dict], rtip: list[dict], notes: list[str]) -> Path:
     L = ["# 0050 / 009816 五年季審回測（2022–2026）", "",
          f"- 產生時間：{dt.datetime.now():%Y-%m-%d %H:%M}（python -m tw50.backtest5y）",
-         "- 預測日 = 資料截止日的前一個交易日；只用當日收盤 + 當時已過公告期限的最新季報股本。",
+         ("- 預測日 = 資料截止日的前一個交易日；" if LEAD == 1 else f"- 預測日 = 資料截止日往前第 {LEAD} 個交易日（約一個月前；用該日收盤預測，次一交易日開盤＝T-{LEAD-1} 可進場）；") + "只用當日收盤 + 當時已過公告期限的最新季報股本。",
          "- 市值 = 收盤 × 推估發行股數（MOPS 資產負債表：母公司權益 ÷ 每股參考淨值；淨值<1 元才用 股本÷面額），**不含流通率、流動性**；非投資建議。", ""]
     L += notes + [""]
     L += ["## 命中率總表", "",
@@ -386,13 +431,20 @@ def write_report(r50: list[dict], rtip: list[dict], notes: list[str]) -> Path:
                       f"- 納入 命中 {_fmt(r, sorted(pa & r['act_add']))}｜漏抓 {_fmt(r, sorted(r['act_add'] - pa))}｜誤報 {_fmt(r, sorted(pa - r['act_add']))}",
                       f"- 刪除 命中 {_fmt(r, sorted(pd_ & r['act_del']))}｜漏抓 {_fmt(r, sorted(r['act_del'] - pd_))}｜誤報 {_fmt(r, sorted(pd_ - r['act_del']))}"]
             L.append("")
-    out = ROOT / "reports" / "backtest_5y.md"
+    out = ROOT / "reports" / f"backtest_5y{SUFFIX}.md"
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(L) + "\n", encoding="utf-8")
     return out
 
 
-def main():
+def main(argv=None):
+    import argparse
+    global LEAD, SUFFIX
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lead", type=int, default=1, help="預測日 = 截止日前第 N 個交易日（預設 1）")
+    a = ap.parse_args(argv)
+    LEAD = a.lead
+    SUFFIX = "" if LEAD == 1 else f"_lead{LEAD}"
     q50 = [(y, q) for y in range(2022, 2027) for q in (1, 2, 3, 4)]
     qtip = [(2021, 11)] + [(y, m) for y in range(2022, 2027) for m in (2, 5, 8, 11)]
     r50 = run_0050(q50)
@@ -404,8 +456,8 @@ def main():
              "- 009816 流動性篩選（成交金額／週轉率）與自由流通係數 <10% 規則未實作；獲利以 BWIBBU 本益比「-」代理近四季虧損。",
              "- 0050 未用流通率資料（data/freefloat.csv 不存在 → 一律視為通過），manual_exclude 照 config.yaml。"]
     df = to_frame(r50)
-    df.to_csv(ROOT / "reports" / "backtest_5y_0050.csv", index=False, encoding="utf-8-sig")
-    to_frame(rtip).to_csv(ROOT / "reports" / "backtest_5y_009816.csv", index=False, encoding="utf-8-sig")
+    df.to_csv(ROOT / "reports" / f"backtest_5y{SUFFIX}_0050.csv", index=False, encoding="utf-8-sig")
+    to_frame(rtip).to_csv(ROOT / "reports" / f"backtest_5y{SUFFIX}_009816.csv", index=False, encoding="utf-8-sig")
     out = write_report(r50, rtip, notes)
     print("報表：", out)
 
