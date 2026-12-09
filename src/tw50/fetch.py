@@ -13,6 +13,20 @@ RAW = ROOT / "data" / "raw"
 UA = {"User-Agent": "Mozilla/5.0 tw50-predictor"}
 
 
+def _session() -> requests.Session:
+    """證交所偶發逾時／5xx：自動重試 3 次（間隔 5/10/20 秒），讀取逾時放寬到 60 秒。"""
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+    s = requests.Session()
+    retry = Retry(total=3, connect=3, read=3, backoff_factor=5,
+                  status_forcelist=(429, 500, 502, 503, 504), allowed_methods=("GET",))
+    s.mount("https://", HTTPAdapter(max_retries=retry))
+    return s
+
+
+HTTP = _session()
+
+
 def _num(s) -> float:
     s = str(s).replace(",", "").strip()
     try:
@@ -26,7 +40,7 @@ def fetch_daily_close(date: dt.date) -> pd.DataFrame:
     path = RAW / f"MI_INDEX_{date:%Y%m%d}.json"
     if not path.exists():
         url = f"https://www.twse.com.tw/exchangeReport/MI_INDEX?response=json&date={date:%Y%m%d}&type=ALLBUT0999"
-        r = requests.get(url, headers=UA, timeout=30)
+        r = HTTP.get(url, headers=UA, timeout=(10, 60))
         r.raise_for_status()
         RAW.mkdir(parents=True, exist_ok=True)
         path.write_text(r.text, encoding="utf-8")
@@ -55,7 +69,7 @@ def fetch_company_basic(snapshot: str | None = None) -> pd.DataFrame:
     if snapshot:
         files = [RAW / f"t187ap03_L_{snapshot}.json"]
     if not files or not files[-1].exists():
-        r = requests.get("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", headers=UA, timeout=30)
+        r = HTTP.get("https://openapi.twse.com.tw/v1/opendata/t187ap03_L", headers=UA, timeout=(10, 60))
         r.raise_for_status()
         p = RAW / f"t187ap03_L_{dt.date.today():%Y%m%d}.json"
         p.write_text(r.text, encoding="utf-8")

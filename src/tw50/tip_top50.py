@@ -19,10 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
-import requests
 
 from .calendar import is_trading_day, load_holidays, prev_trading_day
-from .fetch import RAW, UA, fetch_company_basic, fetch_daily_close
+from .fetch import HTTP, RAW, UA, fetch_company_basic, fetch_daily_close
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW_MONTHS = (2, 5, 8, 11)
@@ -76,8 +75,8 @@ def fetch_pe(date: dt.date) -> pd.DataFrame:
     """BWIBBU_d：本益比為「-」代表近四季 EPS ≤ 0（作為「近四季稅後純益 > 0」的代理）。"""
     p = RAW / f"BWIBBU_{date:%Y%m%d}.json"
     if not p.exists():
-        r = requests.get(f"https://www.twse.com.tw/exchangeReport/BWIBBU_d?response=json&date={date:%Y%m%d}&selectType=ALL",
-                         headers=UA, timeout=30)
+        r = HTTP.get(f"https://www.twse.com.tw/exchangeReport/BWIBBU_d?response=json&date={date:%Y%m%d}&selectType=ALL",
+                         headers=UA, timeout=(10, 60))
         r.raise_for_status()
         p.write_text(r.text, encoding="utf-8")
     d = json.loads(p.read_text(encoding="utf-8"))

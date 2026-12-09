@@ -408,7 +408,8 @@ def _tp_name_pos(text: str, name: str, code: str) -> list[int]:
     return sorted(ps)
 
 
-def extract_target_price(text: str, price: float | None = None, name: str = "", code: str = "") -> str:
+def extract_target_price(text: str, price: float | None = None, name: str = "", code: str = "",
+                         other_names: "set[str] | frozenset[str]" = frozenset()) -> str:
     """嚴格擷取目標價（回傳字串，無則空字串）。
     要求「目標價」緊鄰數字（A: 目標價+≤8 非數字字元+數字；B: 數字+元+目標價），
     排除數字後接 %/倍/年/次/字頭/億/張 等單位、數字前接 EPS/營收/股價 等，
@@ -416,7 +417,8 @@ def extract_target_price(text: str, price: float | None = None, name: str = "", 
     若提供 name/code 且文中出現本股：
       1) 文含「目標價」時，本股名後 8 字內「喊/看/上看/調升至…N元」優先；
       2) 候選所在子句無本股、但本股在別句，且該子句有「」『』或「喊+他名+數字元目標價」→ 視為他股略過；
-      3) 其餘依（子句含本股優先、距本股最近、位置）排序。"""
+      3) 候選所在子句無本股、但直接寫出其他上市櫃股名（other_names）→ 視為他股略過；
+      4) 其餘依（子句含本股優先、距本股最近、位置）排序。"""
     text = text or ""
     npos = _tp_name_pos(text, name, code)
     keys = [k for k in (name if name and len(name) >= 2 else "", code) if k]
@@ -470,6 +472,10 @@ def extract_target_price(text: str, price: float | None = None, name: str = "", 
                 continue
             pm = _TP_OTHER_B.search(pre[:pre.rfind("目標價")] if m.re is _TP_A and "目標價" in pre else pre)
             if pm and pm.group(1) not in _TP_GENERIC and not any(k in pm.group(1) for k in keys):
+                continue
+            seg = text[cs:ce]
+            if other_names and any(o in seg for o in other_names
+                                   if len(o) >= 2 and o not in keys and not any(o in k or k in o for k in keys)):
                 continue
         dist = min(abs(p - ns) for p in npos)
         scored.append((0 if in_clause else 1, dist, ns, res))

@@ -28,9 +28,9 @@ jobs:
       PYTHONIOENCODING: utf-8
       SITE_URL: https://sky919247us.github.io/tw-stock-datalake/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -76,14 +76,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   notify-failure:
     needs: [build, deploy]
     if: failure()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 失敗通知
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -102,7 +102,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 心跳
         run: |
           if [ "$(cut -c1-7 .heartbeat 2>/dev/null)" != "$(TZ=Asia/Taipei date +%Y-%m)" ]; then

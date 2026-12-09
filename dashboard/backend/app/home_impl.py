@@ -321,20 +321,65 @@ def _us_holidays(y: int) -> set[dt.date]:
     return set(fixed + [nth(1, 0, 3), nth(2, 0, 3), nth(5, 0, -1), nth(9, 0, 1), nth(10, 0, 2), nth(11, 3, 4)])
 
 
+async def _eia_schedule() -> dict[str, tuple[str, str]]:
+    """EIA 官方假日順延表（schedule.php）：{原週三 ISO: (實際發布日 ISO, 美東 HH:MM)}。取不到回空 dict。"""
+    async def fetch():
+        html = (await _get("https://www.eia.gov/petroleum/supply/weekly/schedule.php",
+                           headers={"User-Agent": "tw-dashboard/1.0 (python-httpx)"})).text
+        out = {}
+        for d_s, tm in re.findall(r'<th scope="row">[^<]+</th>\s*<td>([A-Za-z]+ \d{1,2}, \d{4})</td>\s*<td>[^<]*</td>\s*<td>([^<]*)</td>', html):
+            d = dt.datetime.strptime(d_s, "%B %d, %Y").date()
+            wed = d - dt.timedelta(days=(d.weekday() - 2) % 7)  # 該週的週三
+            out[wed.isoformat()] = (d.isoformat(), _hm12(tm.replace(".", "")) or "12:00")
+        return out
+    try:
+        return await cached("home:eia_sched", _US_TTL, fetch) or {}
+    except Exception:
+        return {}
+
+
 async def _us_eia() -> list[dict]:
-    """EIA 每週石油狀況報告（WPSR）：慣例為週三 10:30 美東；該週週一至週三遇聯邦假日則順延至週四 11:00。
-    依慣例推算未來 4 週（非官方時程表），detail 註明。"""
+    """EIA 每週石油狀況報告（WPSR）：週三 10:30 美東；遇假日週以 EIA 官方順延表為準，
+    官方表取不到時才依慣例推算（該週週一至週三遇聯邦假日 → 週四）。"""
     today = dt.date.today()
+    sched = await _eia_schedule()
     out = []
     wed = today + dt.timedelta(days=(2 - today.weekday()) % 7)
     for i in range(4):
         w = wed + dt.timedelta(weeks=i)
-        hol = _us_holidays(w.year) | _us_holidays(w.year - 1)
-        delayed = any((w - dt.timedelta(days=k)) in hol for k in range(3))
-        d, hhmm = (w + dt.timedelta(days=1), "11:00") if delayed else (w, "10:30")
-        out.append(_us_ev(d.isoformat(), hhmm, "美國 EIA 原油庫存",
-                          f"EIA 每週石油狀況報告（商業原油／汽油／餾分油庫存、煉油廠開工率）。依慣例推算：週三 10:30 美東"
-                          f"{'；本週遇美國假日，順延至週四 11:00 美東' if delayed else ''}（實際以 EIA 公告為準）", "EIA"))
+        if w.isoformat() in sched:
+            d_s, hhmm = sched[w.isoformat()]
+            note = f"；本週遇美國假日，依 EIA 官方時程順延至 {d_s[5:].replace('-', '/')} {hhmm} 美東"
+        elif sched:
+            d_s, hhmm, note = w.isoformat(), "10:30", ""
+        else:
+            hol = _us_holidays(w.year) | _us_holidays(w.year - 1)
+            delayed = any((w - dt.timedelta(days=k)) in hol for k in range(3))
+            d_s, hhmm = ((w + dt.timedelta(days=1)).isoformat(), "12:00") if delayed else (w.isoformat(), "10:30")
+            note = "；本週遇美國假日，依慣例推算順延至週四（實際以 EIA 公告為準）" if delayed else ""
+        if d_s < today.isoformat():
+            continue
+        out.append(_us_ev(d_s, hhmm, "美國 EIA 原油庫存",
+                          f"EIA 每週石油狀況報告（商業原油／汽油／餾分油庫存、煉油廠開工率）。週三 10:30 美東{note}", "EIA"))
+    return out
+
+
+def _us_nfp_est(months: int = 4) -> list[dict]:
+    """非農就業依 BLS 慣例推算：參考週＝含 12 日的那週（週日至週六），發布日為該週週五 + 21 天；
+    落在聯邦假日則再延一週。僅在 FRED／ff 尚未公布該月日期時補上，detail 註明為推算。"""
+    today = dt.date.today()
+    out = []
+    for i in range(-1, months):
+        y, m = (today.year * 12 + today.month - 1 + i) // 12, (today.year * 12 + today.month - 1 + i) % 12 + 1
+        d12 = dt.date(y, m, 12)
+        fri = d12 + dt.timedelta(days=(4 - d12.weekday()) % 7) if d12.weekday() != 5 else d12 - dt.timedelta(days=1)
+        rel = fri + dt.timedelta(days=21)
+        if rel in _us_holidays(rel.year) or (m == 12 and rel.day < 7):  # 12 月報告常延到 1 月第二個週五
+            rel += dt.timedelta(days=7)
+        if rel <= today:
+            continue
+        out.append(_us_ev(rel.isoformat(), "08:30", f"美國 非農就業（{m}月）",
+                          "依 BLS 慣例推算（參考週後第三個週五，美東 08:30）；BLS 正式公布或 FRED 收錄後以官方日期為準", "推算"))
     return out
 
 
@@ -353,6 +398,8 @@ async def us_events() -> list[dict]:
         if k not in seen:
             seen.add(k)
             out.append(e)
+    titles = {e["title"] for e in out}
+    out += [e for e in _us_nfp_est() if e["title"] not in titles]  # 官方日期優先，推算只補缺
     return out
 
 

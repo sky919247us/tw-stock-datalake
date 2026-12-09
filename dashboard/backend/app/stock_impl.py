@@ -589,6 +589,17 @@ _BROKERS = ["大摩", "小摩", "摩根士丹利", "摩根大通", "高盛", "�
             "永豐", "群益", "統一", "兆豐", "第一金", "華南", "中信", "玉山", "康和", "宏遠", "台新"]
 
 
+async def _all_names() -> frozenset[str]:
+    """最新交易日全部上市櫃股名（目標價辨識排除他股用），快取 1 天。"""
+    async def fetch():
+        rows = await sql("SELECT DISTINCT name FROM price WHERE date = (SELECT max(date) FROM price) AND length(code) = 4")
+        return sorted({r["name"].strip() for r in rows if r.get("name")})
+    try:
+        return frozenset(await cached("stock:all_names", 86400, fetch) or [])
+    except Exception:
+        return frozenset()
+
+
 async def reports(code: str) -> dict:
     m = await meta(code)
     name = m.get("name", "")
@@ -598,10 +609,11 @@ async def reports(code: str) -> dict:
         price = (await sql("SELECT close FROM price WHERE code=? AND close > 0 ORDER BY date DESC LIMIT 1", [code]) or [{}])[0].get("close")
     except Exception:
         price = None
+    others_set = await _all_names()
     items, others = [], []
     for n in news or []:
         text = n["title"] + " " + n["summary"]
-        tp = extract_target_price(text, price, name, code)
+        tp = extract_target_price(text, price, name, code, others_set)
         broker = next((b for b in _BROKERS if b in text), "投顧" if "投顧" in text else "法人")
         row = {"title": n["title"], "source": n["source"], "date": n["date"][:10], "url": n["url"],
                "summary": n["summary"], "target_price": tp, "broker": broker}
