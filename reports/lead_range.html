@@ -37,7 +37,7 @@ table.heat td{text-align:center;min-width:76px}table.heat td b{display:block;fon
 </div>
 <div class="callout"><b>精準預測命中率對照（0050 納入/刪除）</b><br>
 T-1（截止前一交易日）：納入 32/33、刪除 28/33。<br>
-T-21（提前一個月）：納入召回 17/33、精確 17/22；刪除 16/33（reports/backtest_5y_lead21.md）。009816 T-21 納入 9/15。<br>
+T-21（提前一個月）：納入召回 16/33、精確 16/21；刪除 16/33（reports/backtest_5y_lead21.md）。009816 T-21 納入 9/15。<br>
 改用排名帶「前 50」：召回 33/33，代價是每期多買 2.0 檔最後未被納入的股票。
 帶外漏網：無。</div>
 
@@ -66,6 +66,32 @@ T-21（提前一個月）：納入召回 17/33、精確 17/22；刪除 16/33（r
 <div class="card"><table><thead><tr><th>排名帶</th><th>候選/期</th><th>命中/候選<br>精確</th><th>命中/實際<br>召回</th><th>→執行 平均超額</th><th>中位數</th><th>勝率</th><th>扣成本平均</th><th>籃子期勝率</th><th>→基準日 平均超額</th><th>中位數</th><th>勝率</th><th>扣成本平均</th><th>納入者→執行</th><th>未納入者→執行</th></tr></thead><tbody><tr><td>前 45</td><td class='num'>2.5</td><td class='num'>8/10 = 80%</td><td class='num'>8/15 = 53%</td><td class='num pos'>+2.3%</td><td class='num pos'>+10.2%</td><td class='num pos'>60%</td><td class='num pos'>+1.7%</td><td class='num pos'>50%</td><td class='num neg'>-6.3%</td><td class='num neg'>-7.0%</td><td class='num pos'>10%</td><td class='num neg'>-6.9%</td><td class='num pos'>+4.9%</td><td class='num neg'>-7.8%</td></tr><tr><td>前 50</td><td class='num'>3.5</td><td class='num'>9/14 = 64%</td><td class='num'>9/15 = 60%</td><td class='num neg'>-0.5%</td><td class='num neg'>-0.3%</td><td class='num pos'>50%</td><td class='num neg'>-1.2%</td><td class='num pos'>25%</td><td class='num neg'>-8.2%</td><td class='num neg'>-7.0%</td><td class='num pos'>21%</td><td class='num neg'>-8.8%</td><td class='num pos'>+6.3%</td><td class='num neg'>-12.8%</td></tr><tr><td>前 55</td><td class='num'>5.8</td><td class='num'>11/23 = 48%</td><td class='num'>11/15 = 73%</td><td class='num neg'>-3.4%</td><td class='num neg'>-9.3%</td><td class='num pos'>48%</td><td class='num neg'>-4.0%</td><td class='num pos'>25%</td><td class='num neg'>-4.9%</td><td class='num neg'>-5.1%</td><td class='num pos'>30%</td><td class='num neg'>-5.5%</td><td class='num pos'>+8.4%</td><td class='num neg'>-14.2%</td></tr><tr><td>前 60</td><td class='num'>10.2</td><td class='num'>12/41 = 29%</td><td class='num'>12/15 = 80%</td><td class='num neg'>-4.6%</td><td class='num neg'>-7.7%</td><td class='num pos'>44%</td><td class='num neg'>-5.2%</td><td class='num pos'>25%</td><td class='num neg'>-4.8%</td><td class='num neg'>-5.1%</td><td class='num pos'>34%</td><td class='num neg'>-5.4%</td><td class='num pos'>+12.6%</td><td class='num neg'>-11.7%</td></tr><tr><td>前 65</td><td class='num'>15.0</td><td class='num'>13/60 = 22%</td><td class='num'>13/15 = 87%</td><td class='num neg'>-4.0%</td><td class='num neg'>-2.5%</td><td class='num pos'>45%</td><td class='num neg'>-4.6%</td><td class='num pos'>50%</td><td class='num neg'>-3.2%</td><td class='num neg'>-2.5%</td><td class='num pos'>38%</td><td class='num neg'>-3.8%</td><td class='num pos'>+14.3%</td><td class='num neg'>-9.1%</td></tr></tbody></table></div>
 <div class="card"><table class='heat'><thead><tr><th>帶＼賣點</th><th>基準日</th><th>公告日</th><th>公告+1</th><th>執行日</th></tr></thead><tbody><tr><th>前 45</th><td style='background:rgba(217,87,61,0.67)' title='n=10'><b>-6.9%</b><small>勝率 10%</small></td><td style='background:rgba(47,163,122,0.01)' title='n=10'><b>+0.1%</b><small>勝率 40%</small></td><td style='background:rgba(47,163,122,0.19)' title='n=10'><b>+1.9%</b><small>勝率 60%</small></td><td style='background:rgba(47,163,122,0.16)' title='n=10'><b>+1.7%</b><small>勝率 60%</small></td></tr><tr><th>前 50</th><td style='background:rgba(217,87,61,0.85)' title='n=14'><b>-8.8%</b><small>勝率 14%</small></td><td style='background:rgba(217,87,61,0.24)' title='n=14'><b>-2.5%</b><small>勝率 36%</small></td><td style='background:rgba(217,87,61,0.05)' title='n=14'><b>-0.5%</b><small>勝率 50%</small></td><td style='background:rgba(217,87,61,0.11)' title='n=14'><b>-1.2%</b><small>勝率 50%</small></td></tr><tr><th>前 55</th><td style='background:rgba(217,87,61,0.53)' title='n=23'><b>-5.5%</b><small>勝率 26%</small></td><td style='background:rgba(217,87,61,0.30)' title='n=23'><b>-3.1%</b><small>勝率 39%</small></td><td style='background:rgba(217,87,61,0.19)' title='n=23'><b>-1.9%</b><small>勝率 48%</small></td><td style='background:rgba(217,87,61,0.39)' title='n=23'><b>-4.0%</b><small>勝率 48%</small></td></tr><tr><th>前 60</th><td style='background:rgba(217,87,61,0.52)' title='n=41'><b>-5.4%</b><small>勝率 32%</small></td><td style='background:rgba(217,87,61,0.41)' title='n=41'><b>-4.2%</b><small>勝率 39%</small></td><td style='background:rgba(217,87,61,0.37)' title='n=41'><b>-3.8%</b><small>勝率 44%</small></td><td style='background:rgba(217,87,61,0.51)' title='n=41'><b>-5.2%</b><small>勝率 44%</small></td></tr><tr><th>前 65</th><td style='background:rgba(217,87,61,0.37)' title='n=60'><b>-3.8%</b><small>勝率 37%</small></td><td style='background:rgba(217,87,61,0.32)' title='n=60'><b>-3.3%</b><small>勝率 42%</small></td><td style='background:rgba(217,87,61,0.30)' title='n=60'><b>-3.1%</b><small>勝率 48%</small></td><td style='background:rgba(217,87,61,0.45)' title='n=60'><b>-4.6%</b><small>勝率 43%</small></td></tr></tbody></table></div>
 <p>009816 時點：基準日 = 前一月最後交易日、公告日欄 = 審核基準日（實際公告日未確認）、執行日 = data/announcements_009816.csv review_date。</p>
+
+<h2>買賣建議（依 0050 回測整理）</h2>
+<div class="card">
+<h3>何時買</h3>
+<ul>
+<li><b>審核資料基準日前約 20 個交易日（T-20）開盤買進。</b>T-20→基準日是整段最強的區間（實際納入股平均超額約 +11%、勝率約 8 成，見 reports/entry_timing.md）；等到基準日才買，大部分漲幅已經發生。</li>
+<li>選股用前一天（T-21）收盤排名，當天就能算出，不需要等公告。</li>
+<li>不建議等公告日才追：基準日→公告日平均 −2.4%、勝率 39%，公告前常先回檔；公告後到執行日仍有約 +5%，但屬於較少數股票的表現。</li>
+</ul>
+<h3>何時賣</h3>
+<ul>
+<li><b>最晚在執行日（FTSE 調整生效前最後交易日，通常是審核月第 3 個週五）開盤賣出。</b>執行日→生效後 5 日平均 −4.0%、勝率只有 16%，被動買盤結束後普遍回落，不要抱過生效日。</li>
+<li>基準日後若 T-1 精準預測顯示「不會納入」，回測顯示提早砍掉反而較差（前 50 兩步驟策略平均 +3.4%，整籃抱到執行 +6.6%），因此建議整籃抱到執行日開盤一起出場，簡單且結果較好。</li>
+</ul>
+<h3>怎麼選股</h3>
+<ul>
+<li><b>主方案：T-21 收盤時，市值排名前 50 名、但還不是 0050 成分股的股票全部買進（等權）。</b>每期約 3.6 檔，召回 33/33（過去 20 季實際納入股全部在內），
+精確 45%；T-20→執行扣成本平均超額 +6.6%、中位 +0.9%、勝率 55%。
+賺錢靠「被納入的那幾檔」撐起整籃（帶內納入股平均 +15.9%、未納入股平均 -0.4%），所以要整籃買、不要只挑一兩檔。</li>
+<li><b>保守版：只買 T-21 排名前 35 的非成分股</b>——每期約 0.6 檔，精確 100%、召回 12/33，T-20→執行扣成本平均 +10.1%、勝率 58%。出手機會少，但幾乎買到的都會被納入。</li>
+<li>排除：manual_exclude 名單、全額交割／停止交易股、流動性太差的股票；排名用全部股數市值（自由流通率未建模）。</li>
+<li><b>迴避：</b>手上若有現有成分股 T-21 排名 ≥ 55，被剔除機率約 63%，T-20→執行超額中位 -5.1%，建議在 T-20 前減碼或換股（放空需另計借券費，未回測）。</li>
+<li>009816 樣本只有 4 次，回測找不到穩定的區間，暫不建議套用同一套做法。</li>
+</ul>
+<p class="sub">以上為歷史回測歸納，平均值受少數大漲股影響大（中位數遠低於平均），未計滑價與衝擊成本；非投資建議。</p>
+</div>
 
 <h2>限制與注意</h2>
 <ul>

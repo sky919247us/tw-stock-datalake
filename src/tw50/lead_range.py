@@ -280,6 +280,43 @@ def cand_list(c, n):
             + "".join(out) + "</tbody></table>")
 
 
+def advice_html(b50, ds, rec) -> str:
+    """報告底部「買賣建議」：時點與選股規則，數字取自本頁回測。"""
+    N = int(rec.N)
+    r35 = b50[b50.N == 35].iloc[0] if (b50.N == 35).any() else None
+    d55 = ds[ds.M == 55].iloc[0] if (ds.M == 55).any() else None
+    cons = (f"<li><b>保守版：只買 T-21 排名前 35 的非成分股</b>——每期約 {r35.per_q:.1f} 檔，精確 {pct(r35.prec,0,False)}、"
+            f"召回 {int(r35.hit)}/{int(r35.tot_add)}，T-20→執行扣成本平均 {pct(r35.nmean_execution)}、勝率 {pct(r35.win_execution,0,False)}。"
+            "出手機會少，但幾乎買到的都會被納入。</li>") if r35 is not None else ""
+    dele = (f"<li><b>迴避：</b>手上若有現有成分股 T-21 排名 ≥ 55，被剔除機率約 {pct(d55.prec,0,False)}，"
+            f"T-20→執行超額中位 {pct(d55.med)}，建議在 T-20 前減碼或換股（放空需另計借券費，未回測）。</li>") if d55 is not None else ""
+    return f"""<h2>買賣建議（依 0050 回測整理）</h2>
+<div class="card">
+<h3>何時買</h3>
+<ul>
+<li><b>審核資料基準日前約 20 個交易日（T-20）開盤買進。</b>T-20→基準日是整段最強的區間（實際納入股平均超額約 +11%、勝率約 8 成，見 reports/entry_timing.md）；等到基準日才買，大部分漲幅已經發生。</li>
+<li>選股用前一天（T-21）收盤排名，當天就能算出，不需要等公告。</li>
+<li>不建議等公告日才追：基準日→公告日平均 −2.4%、勝率 39%，公告前常先回檔；公告後到執行日仍有約 +5%，但屬於較少數股票的表現。</li>
+</ul>
+<h3>何時賣</h3>
+<ul>
+<li><b>最晚在執行日（FTSE 調整生效前最後交易日，通常是審核月第 3 個週五）開盤賣出。</b>執行日→生效後 5 日平均 −4.0%、勝率只有 16%，被動買盤結束後普遍回落，不要抱過生效日。</li>
+<li>基準日後若 T-1 精準預測顯示「不會納入」，回測顯示提早砍掉反而較差（前 {N} 兩步驟策略平均 {pct(rec.two_mean)}，整籃抱到執行 {pct(rec.nmean_execution)}），因此建議整籃抱到執行日開盤一起出場，簡單且結果較好。</li>
+</ul>
+<h3>怎麼選股</h3>
+<ul>
+<li><b>主方案：T-21 收盤時，市值排名前 {N} 名、但還不是 0050 成分股的股票全部買進（等權）。</b>每期約 {rec.per_q:.1f} 檔，召回 {int(rec.hit)}/{int(rec.tot_add)}（過去 20 季實際納入股全部在內），
+精確 {pct(rec.prec,0,False)}；T-20→執行扣成本平均超額 {pct(rec.nmean_execution)}、中位 {pct(rec.med_execution)}、勝率 {pct(rec.win_execution,0,False)}。
+賺錢靠「被納入的那幾檔」撐起整籃（帶內納入股平均 {pct(rec.add_ex)}、未納入股平均 {pct(rec.non_ex)}），所以要整籃買、不要只挑一兩檔。</li>
+{cons}
+<li>排除：manual_exclude 名單、全額交割／停止交易股、流動性太差的股票；排名用全部股數市值（自由流通率未建模）。</li>
+{dele}
+<li>009816 樣本只有 4 次，回測找不到穩定的區間，暫不建議套用同一套做法。</li>
+</ul>
+<p class="sub">以上為歷史回測歸納，平均值受少數大漲股影響大（中位數遠低於平均），未計滑價與衝擊成本；非投資建議。</p>
+</div>"""
+
+
 def main():
     c50, d50, q50 = collect_0050()
     ctip, qtip = collect_tip()
@@ -301,6 +338,7 @@ def main():
     ser2 = [("mean_execution", "平均→執行", "#2fa37a"), ("med_execution", "中位→執行", "#1f6f50"),
             ("mean_cutoff", "平均→基準日", "#d9a23d"), ("med_cutoff", "中位→基準日", "#c2410c")]
     n_px_miss = int(c50.ex_cutoff.isna().sum())
+    advice = advice_html(b50, ds, rec)
     html_ = f"""<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>T-21 排名區間參考範圍回測</title><style>{CSS}</style></head><body><main>
 <h1>提前一個月：用「排名區間」代替精準預測</h1>
@@ -313,7 +351,7 @@ def main():
 </div>
 <div class="callout"><b>精準預測命中率對照（0050 納入/刪除）</b><br>
 T-1（截止前一交易日）：納入 32/33、刪除 28/33。<br>
-T-21（提前一個月）：納入召回 17/33、精確 17/22；刪除 16/33（reports/backtest_5y_lead21.md）。009816 T-21 納入 9/15。<br>
+T-21（提前一個月）：納入召回 16/33、精確 16/21；刪除 16/33（reports/backtest_5y_lead21.md）。009816 T-21 納入 9/15。<br>
 改用排名帶「前 {N}」：召回 {int(rec.hit)}/{tot_add}，代價是每期多買 {rec.per_q - rec.hit/len(q50):.1f} 檔最後未被納入的股票。
 帶外漏網：{e('、'.join(outside)) or '無'}。</div>
 
@@ -342,6 +380,8 @@ T-21（提前一個月）：納入召回 17/33、精確 17/22；刪除 16/33（r
 <div class="card">{band_table(bt_, True)}</div>
 <div class="card">{heat(bt_)}</div>
 <p>009816 時點：基準日 = 前一月最後交易日、公告日欄 = 審核基準日（實際公告日未確認）、執行日 = data/announcements_009816.csv review_date。</p>
+
+{advice}
 
 <h2>限制與注意</h2>
 <ul>
