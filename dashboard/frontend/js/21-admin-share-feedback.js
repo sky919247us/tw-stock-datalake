@@ -429,7 +429,27 @@ function appendSrcNote(container, sources) {
   if (html) container.insertAdjacentHTML("beforeend", html);
 }
 
+async function adminLoginFromHash() {
+  // 網址加 #login 登入管理員、#logout 登出（密碼存在 Cloud Run 環境變數 ADMIN_PASSWORD）
+  const h = location.hash;
+  if (h !== "#login" && h !== "#logout") return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (h === "#logout") {
+    await fetch("/api/logout", { method: "POST" }).catch(() => {});
+    location.reload();
+    return;
+  }
+  const pw = prompt("管理員密碼");
+  if (!pw) return;
+  const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
+  if (r.ok) { location.reload(); return; }
+  const d = await r.json().catch(() => ({}));
+  alert(d.detail || "登入失敗");
+}
+window.addEventListener("hashchange", adminLoginFromHash);
+
 async function initAuthUI() {
+  await adminLoginFromHash();
   try {
     const res = await fetch("/api/me");
     if (!res.ok) return;
