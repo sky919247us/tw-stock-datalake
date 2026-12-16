@@ -82,6 +82,8 @@ jobs:
           END="${{ inputs.end }}"
           [ -z "$END" ] && END=$(TZ=Asia/Taipei date -d yesterday +%F)
           python -m datalake.daily --backfill "${{ inputs.start || '2013-01-01' }}" "$END" --resume --max-minutes 330
+          # 上櫃近 12 年：三大法人（舊格式重抓）、融資券、當沖；完成後游標超過結束日，自動秒結束
+          python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_insti,tpex_margin,tpex_daytrade --retry-empty --resume --max-minutes 320
 
       - name: 失敗通知
         if: failure()

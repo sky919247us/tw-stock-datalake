@@ -78,10 +78,16 @@ def _tpex(path: str, date: dt.date):
     roc = f"{date.year}%2F{date.month:02d}%2F{date.day:02d}"
     raw = _get(f"https://www.tpex.org.tw/www/zh-tw/{path}&date={roc}&response=json")
     d = json.loads(raw)
-    t = (d.get("tables") or [{}])[0]
-    if not t.get("data"):
+    t = next((t for t in d.get("tables") or [] if t.get("data") and t.get("fields")), None)  # 舊格式資料在 tables[1]
+    if not t:
         return None, raw
     return _frame(t["fields"], t["data"], date), raw
+
+
+# 上櫃三大法人舊格式（約 2018/1 中以前，16 欄）→ 新格式欄名，讓 query.py 的 insti view 通用
+_TPEX_INSTI_OLD = {"外資及陸資買股數": "買進股數", "外資及陸資賣股數": "賣出股數", "外資及陸資淨買股數": "買賣超股數",
+                   "投信買進股數": "買進股數_4", "投信賣股數": "賣出股數_4", "投信淨買股數": "買賣超股數_4",
+                   "自營淨買股數": "買賣超股數_7", "三大法人買賣超股數": "三大法人買賣超股數合計"}
 
 
 def tpex_price(date):
@@ -89,7 +95,10 @@ def tpex_price(date):
 
 
 def tpex_insti(date):
-    return _tpex("insti/dailyTrade?type=Daily&sect=EW", date)
+    df, raw = _tpex("insti/dailyTrade?type=Daily&sect=EW", date)
+    if df is not None and "外資及陸資淨買股數" in df.columns:
+        df = df.rename(columns=_TPEX_INSTI_OLD)
+    return df, raw
 
 
 def _twse_table(path: str, date: dt.date, extra: str, first_field: str):

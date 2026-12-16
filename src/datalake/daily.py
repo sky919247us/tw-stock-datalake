@@ -28,11 +28,11 @@ def key(ds, d):
     return f"{ds}/year={d.year}/{d.isoformat()}.parquet"
 
 
-def run_day(store, d: dt.date, datasets, force=False, check_quality=False, warnings=None) -> dict:
+def run_day(store, d: dt.date, datasets, force=False, check_quality=False, warnings=None, retry_empty=False) -> dict:
     warnings = [] if warnings is None else warnings
     out = {}
     for ds in datasets:
-        if not force and (store.exists(key(ds, d)) or store.exists(f"{ds}/_empty/{d.isoformat()}")):
+        if not force and (store.exists(key(ds, d)) or (not retry_empty and store.exists(f"{ds}/_empty/{d.isoformat()}"))):
             out[ds] = "skip"
             continue
         try:
@@ -62,6 +62,7 @@ def main(argv=None):
     ap.add_argument("--datasets", default=",".join(DATASETS))
     ap.add_argument("--local", help="寫入本機資料夾而非 R2")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--retry-empty", action="store_true", help="之前標記為無資料（_empty）的日期也重抓（來源格式修正後用）")
     ap.add_argument("--resume", action="store_true", help="回補時從 _status/backfill_cursor.txt 繼續")
     ap.add_argument("--max-minutes", type=float, default=330, help="回補時超過此時間就停（GitHub job 上限 6 小時）")
     a = ap.parse_args(argv)
@@ -99,7 +100,7 @@ def main(argv=None):
         if (time.time() - t0) / 60 > a.max_minutes:
             print(f"到達時間上限，停在 {d}（下次從這裡繼續）")
             break
-        r = run_day(store, d, datasets, a.force, check_quality=not a.backfill, warnings=warns)
+        r = run_day(store, d, datasets, a.force, check_quality=not a.backfill, warnings=warns, retry_empty=a.retry_empty)
         if a.backfill and not any(str(v).startswith("error") for v in r.values()):
             store.put(cursor_key, (d + dt.timedelta(days=1)).isoformat().encode())
         print(d, r, flush=True)
