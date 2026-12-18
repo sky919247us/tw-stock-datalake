@@ -16,7 +16,11 @@ import time
 
 # 只同步資料集；dashboard/、_status/ 等不需要
 PREFIXES = ["twse_price/", "twse_insti/", "twse_valuation/", "twse_foreign/", "tpex_price/", "tpex_insti/",
-            "twse_margin/", "tpex_margin/", "twse_daytrade/", "tpex_daytrade/"]
+            "twse_margin/", "tpex_margin/", "twse_daytrade/", "tpex_daytrade/", "tpex_valuation/", "tpex_foreign/"]
+# 參考資料集（datalake.ref）：ref_<name>/
+PREFIXES += [f"ref_{x}/" for x in ("exdiv_twse", "exdiv_tpex", "capred_twse", "capred_tpex", "parval_twse", "etfsplit_twse",
+                                   "disposal_twse", "disposal_tpex", "notice_twse", "notice_tpex", "index_taiex",
+                                   "index_taiex_tr", "index_tpex", "revenue", "financials", "basics", "delist")]
 
 
 def main() -> int:

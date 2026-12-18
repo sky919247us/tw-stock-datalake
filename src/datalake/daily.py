@@ -1,6 +1,7 @@
 """每日抓取 → Parquet → R2。
   python -m datalake.daily                         # 最近一個交易日
   python -m datalake.daily --date 2026-11-27
+  python -m datalake.daily --dates 2014-07-07,2021-04-19 --datasets twse_price --retry-empty   # 補指定缺日
   python -m datalake.daily --backfill 2013-01-01 2013-12-31 --max-minutes 340
   python -m datalake.daily --local ../lake ...     # 寫到本機資料夾（測試）
 物件路徑：
@@ -58,6 +59,7 @@ def run_day(store, d: dt.date, datasets, force=False, check_quality=False, warni
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--date")
+    ap.add_argument("--dates", help="逗號分隔的多個日期（補缺日用；不更新 latest.json）")
     ap.add_argument("--backfill", nargs=2, metavar=("START", "END"))
     ap.add_argument("--datasets", default=",".join(DATASETS))
     ap.add_argument("--local", help="寫入本機資料夾而非 R2")
@@ -79,7 +81,9 @@ def main(argv=None):
             print("從游標繼續：", d0)
         days = [d0 + dt.timedelta(days=i) for i in range((d1 - d0).days + 1)]
     else:
-        if a.date:
+        if a.dates:
+            days = [dt.date.fromisoformat(x.strip()) for x in a.dates.split(",") if x.strip()]
+        elif a.date:
             days = [dt.date.fromisoformat(a.date)]
         else:  # 沒指定日期：17:00 前或週末 → 用最近一個已收盤的平日
             now = dt.datetime.now(TZ)
@@ -100,7 +104,7 @@ def main(argv=None):
         if (time.time() - t0) / 60 > a.max_minutes:
             print(f"到達時間上限，停在 {d}（下次從這裡繼續）")
             break
-        r = run_day(store, d, datasets, a.force, check_quality=not a.backfill, warnings=warns, retry_empty=a.retry_empty)
+        r = run_day(store, d, datasets, a.force, check_quality=not (a.backfill or a.dates), warnings=warns, retry_empty=a.retry_empty)
         if a.backfill and not any(str(v).startswith("error") for v in r.values()):
             store.put(cursor_key, (d + dt.timedelta(days=1)).isoformat().encode())
         print(d, r, flush=True)
@@ -111,7 +115,7 @@ def main(argv=None):
         if any(isinstance(v, int) for v in r.values()):
             last_ok = (d, r)
 
-    if last_ok and not a.backfill:
+    if last_ok and not a.backfill and not a.dates:
         store.put("_status/latest.json", json.dumps(
             {"date": last_ok[0].isoformat(), "rows": last_ok[1],
              "updated_at": dt.datetime.now(TZ).isoformat(timespec="seconds")}, ensure_ascii=False).encode("utf-8"))

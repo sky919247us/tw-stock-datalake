@@ -141,6 +141,16 @@ def tpex_daytrade(date):
     return _tpex_table("intraday/stat?type=Daily&", date, "證券代號")
 
 
+def tpex_valuation(date):
+    # 上櫃個股本益比、殖利率、股價淨值比（afterTrading/peQryDate）
+    return _tpex("afterTrading/peQryDate?", date)
+
+
+def tpex_foreign(date):
+    # 上櫃僑外資及陸資持股比例（insti/qfii），含發行股數
+    return _tpex("insti/qfii?", date)
+
+
 DATASETS = {
     "twse_price": twse_price,          # 上市每日收盤（MI_INDEX）
     "twse_insti": twse_insti,          # 上市三大法人（T86）
@@ -152,4 +162,6 @@ DATASETS = {
     "tpex_margin": tpex_margin,        # 上櫃個股融資融券（margin/balance，張）
     "twse_daytrade": twse_daytrade,    # 上市個股當沖（TWTB4U，股）
     "tpex_daytrade": tpex_daytrade,    # 上櫃個股當沖（intraday/stat，股）
+    "tpex_valuation": tpex_valuation,  # 上櫃本益比、殖利率、淨值比（peQryDate）
+    "tpex_foreign": tpex_foreign,      # 上櫃外資持股、發行股數（insti/qfii）
 }

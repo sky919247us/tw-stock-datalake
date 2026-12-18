@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install pandas pyarrow requests boto3
+      - run: pip install pandas pyarrow requests boto3 lxml
 
       - name: 每日抓取
         if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
@@ -81,9 +81,17 @@ jobs:
         run: |
           END="${{ inputs.end }}"
           [ -z "$END" ] && END=$(TZ=Asia/Taipei date -d yesterday +%F)
-          python -m datalake.daily --backfill "${{ inputs.start || '2013-01-01' }}" "$END" --resume --max-minutes 330
+          # 整個步驟共用 320 分鐘預算（job 上限 350）：每個指令拿「剩餘時間」，已完成的回補會秒結束
+          left() { echo $(( 320 - SECONDS / 60 )); }
+          python -m datalake.daily --backfill "${{ inputs.start || '2013-01-01' }}" "$END" --resume --max-minutes $(left)
           # 上櫃近 12 年：三大法人（舊格式重抓）、融資券、當沖；完成後游標超過結束日，自動秒結束
-          python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_insti,tpex_margin,tpex_daytrade --retry-empty --resume --max-minutes 320
+          python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_insti,tpex_margin,tpex_daytrade --retry-empty --resume --max-minutes $(left)
+          # 缺日補抓（規格 B：單一市場缺資料的交易日；已存在的檔會直接跳過）
+          python -m datalake.daily --dates 2014-07-07,2014-10-17,2014-10-20,2014-10-21,2014-10-24,2014-12-16,2014-12-17,2014-12-18,2014-12-19,2015-01-23,2015-02-09,2015-04-22,2015-08-06,2016-06-29,2016-06-30,2016-07-01,2016-07-04,2021-04-19,2016-07-29,2016-11-17 --datasets twse_price,tpex_price,twse_insti,tpex_insti,twse_valuation,twse_foreign || echo "缺日補抓有部分失敗（下次排程再試）"
+          # 參考資料（除權息、減資、處置／注意、月營收、季報、指數、產業別、下市櫃）：期別游標續抓
+          python -m datalake.ref --start 2014-01-01 --resume --max-minutes $(left) || echo "參考資料回補有部分失敗（下次排程再試）"
+          # 上櫃本益比／外資持股（新日資料集，獨立游標）
+          python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_valuation,tpex_foreign --resume --max-minutes $(left)
 
       - name: 失敗通知
         if: failure()
