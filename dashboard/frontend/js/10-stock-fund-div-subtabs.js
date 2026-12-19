@@ -564,7 +564,7 @@ const TAB_SHORT_LABELS = {
   tabInsti: "法人",
   tabMargin: "融資",
   tabWatchlist: "自選",
-  tabActiveEtf: "主動ETF",
+  tabActiveEtf: "ETF總覽",
   tabHeatmap: "熱力圖",
   tabPtt: "股板閒聊",
   tabExdiv: "行事曆",

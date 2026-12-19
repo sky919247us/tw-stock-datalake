@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <title>ETF 總覽</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <meta name="theme-color" content="#0f172a" />
+</head>
+<body>
+  <!-- ETF 總覽新頁：?f=<條件> 分類清單；?code=XXXX 單檔明細（見 js/29-etf-page.js） -->
+  <div class="container etfp-container">
+    <header class="etfp-header">
+      <div class="etfp-nav">
+        <a class="etfp-back" id="etfpBack" href="./">← 回首頁</a>
+        <a class="etfp-back" id="etfpBackList" href="#" style="display:none;">← 回列表</a>
+        <span id="cloudWatchBadge" class="etfp-cloud"></span>
+      </div>
+      <h1 id="etfpTitle" class="etfp-title">ETF 總覽</h1>
+    </header>
+    <div id="etfpRoot"><div class="card"><div class="loading">載入中...</div></div></div>
+  </div>
+
+  <!-- 自選分組選擇（同首頁 watchPickModal） -->
+  <div id="watchPickModal" class="reason-modal-backdrop" onclick="if(event.target===this)closeWatchGroupPicker()">
+    <div class="reason-modal" style="max-width:300px;padding:14px 16px;">
+      <div class="reason-modal-head" style="margin-bottom:10px;">
+        <strong id="watchPickTitle" style="font-size:0.96rem;"></strong>
+        <button class="secondary" style="padding:2px 9px;font-size:0.95rem;line-height:1.2;" onclick="closeWatchGroupPicker()" aria-label="關閉">✕</button>
+      </div>
+      <div id="watchPickList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <script src="js/01-core-time.js"></script>
+  <script src="js/03-cache.js"></script>
+  <script src="js/20-watchlist.js"></script>
+  <script src="js/27-etf-overview.js"></script>
+  <script src="js/29-etf-page.js"></script>
+</body>
+</html>

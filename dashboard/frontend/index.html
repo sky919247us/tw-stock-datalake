@@ -263,7 +263,7 @@
       <button class="main-nav-btn" data-tab="tabMacro" onclick="switchMainTab('tabMacro')"><span class="tab-ico">🌐 </span>總經</button>
       <button class="main-nav-btn" data-tab="tabHeatmap" onclick="switchMainTab('tabHeatmap')"><span class="tab-ico">🔥 </span>熱力圖</button>
       <button class="main-nav-btn" data-tab="tabScreens" onclick="switchMainTab('tabScreens')"><span class="tab-ico"><svg width="14" height="14" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:3px;" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#dc2626" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3 4.85"/><circle cx="12" cy="12" r="5.2" fill="#991b1b" stroke="#fbbf24" stroke-width="1.4"/></svg></span>選股</button>
-      <button class="main-nav-btn" data-tab="tabActiveEtf" onclick="switchMainTab('tabActiveEtf')"><span class="tab-ico">🤖 </span>主動ETF</button>
+      <button class="main-nav-btn" data-tab="tabActiveEtf" onclick="switchMainTab('tabActiveEtf')"><span class="tab-ico">📊 </span>ETF總覽</button>
       <button class="main-nav-btn" data-tab="tabAlerts" onclick="switchMainTab('tabAlerts')"><span class="tab-ico">⚠️ </span>處置</button>
       <button class="main-nav-btn" data-tab="tabEtfReview" onclick="switchMainTab('tabEtfReview')"><span class="tab-ico">🎯 </span>換股</button>
       <button class="main-nav-btn" data-tab="tabExdiv" onclick="switchMainTab('tabExdiv')"><span class="tab-ico">📅 </span>行事曆</button>
@@ -508,11 +508,24 @@
       </div>
     </div><!-- /tabStock -->
 
-    <!-- 分頁 7：🤖 主動ETF -->
+    <!-- 分頁 7：📊 ETF總覽（原 🤖 主動ETF；id 不變）。子分頁與篩選邏輯見 js/27-etf-overview.js、js/28-etf-income.js -->
     <div class="tab-pane" id="tabActiveEtf">
       <div class="section-title" style="margin-top:0;">
-        <h2>🤖 主動式 ETF 持股異動</h2>
+        <h2>📊 台股 ETF 總覽</h2>
       </div>
+      <div class="hm-sub-tabs" id="etfHubTabs">
+        <button class="sub-card-btn active" data-sub="overview" onclick="switchEtfHubSub('overview')"><span class="tab-ico">📊 </span>ETF總覽</button>
+        <button class="sub-card-btn" data-sub="income" onclick="switchEtfHubSub('income')"><span class="tab-ico">💰 </span>領息工具</button>
+        <button class="sub-card-btn" data-sub="active" onclick="switchEtfHubSub('active')"><span class="tab-ico">🤖 </span>主動式持股進出</button>
+      </div>
+      <div id="etfPaneOverview">
+        <div id="etfOverviewBox"><div class="card"><div class="loading">載入 ETF 清單中...</div></div></div>
+      </div>
+      <div id="etfPaneIncome" style="display:none;">
+        <div id="etfIncomeBox"><div class="card"><div class="loading">載入配息資料中...</div></div></div>
+      </div>
+      <div id="etfPaneActive" style="display:none;">
+      <div class="status-note" style="margin:0 0 8px;">🤖 主動式 ETF 每日持股增減（按鈕依 ETF 清單自動產生，原 6 檔排最前）</div>
       <div class="etf-tab-grid" id="activeEtfTabs">
         <button class="etf-tab-btn active" data-etf="00981A" onclick="selectActiveEtf('00981A')">
           <div class="etf-tab-top"><span class="etf-tab-code">00981A</span><span class="etf-tab-name">統一增長</span></div>
@@ -539,9 +552,11 @@
           <div class="etf-tab-aum" data-etf-aum="00980A">市值載入中...</div>
         </button>
       </div>
+      <div id="etfoActiveMore"></div>
       <div id="activeEtfBox">
         <div class="card"><div class="loading">載入主動式 ETF 持股資料中...</div></div>
       </div>
+      </div><!-- /etfPaneActive -->
     </div><!-- /tabActiveEtf -->
 
     <!-- 分頁 8：🔥 熱力圖 -->
@@ -713,6 +728,8 @@
   <script src="js/20-watchlist.js"></script>
   <script src="js/21-admin-share-feedback.js"></script>
   <script src="js/22-sections-active-etf.js"></script>
+  <script src="js/27-etf-overview.js"></script>
+  <script src="js/28-etf-income.js"></script>
   <script src="js/23-screens-radar.js"></script>
   <script src="js/25-etf-review-radar.js"></script>
   <script src="js/26-macro.js"></script>

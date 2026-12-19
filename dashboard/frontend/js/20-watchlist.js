@@ -119,6 +119,8 @@ function refreshStarButtons() {
     btn.classList.toggle("saved", st.saved);
     btn.textContent = st.saved ? "★" : "☆";
   });
+  // ETF 總覽（27 號檔）：自選變動後更新「自選 N 檔」
+  try { if (typeof etfoOnWatchChanged === "function") etfoOnWatchChanged(); } catch {}
 }
 
 function saveWatchlist(list) {
@@ -357,6 +359,7 @@ function saveWatchNames(items) {
 
 async function loadWatchlist(forceRefresh = false) {
   const box = document.getElementById("watchlistBox");
+  if (!box) return;  // etf.html 等沒有自選分頁的頁面
   renderWatchGroupTabs();
   const list = getWatchlist();
   if (!list.length) {
@@ -408,7 +411,8 @@ async function loadWatchlist(forceRefresh = false) {
   }
 }
 
-// Event listeners
+// Event listeners（只在首頁有這些元素；etf.html 等獨立頁面沒有首頁 DOM，整段略過）
+if (document.getElementById("btnRealtime")) {
 document.getElementById("btnRealtime").addEventListener("click", () => {
   if (currentMainTab === "tabHome") {
     loadRealtime("", true);
@@ -428,7 +432,8 @@ document.getElementById("btnRealtime").addEventListener("click", () => {
     const q = document.getElementById("stockInput").value.trim();
     if (q) searchStock(q, true);
   } else if (currentMainTab === "tabActiveEtf") {
-    loadActiveEtf(currentActiveEtf, true);
+    if (typeof etfHubRefresh === "function") etfHubRefresh();  // ETF總覽：依目前子分頁更新
+    else loadActiveEtf(currentActiveEtf, true);
   } else if (currentMainTab === "tabHeatmap") {
     if (currentHeatmapSub === "subsector") {
       loadSubsectors(true);
@@ -505,4 +510,4 @@ document.getElementById("btnLatest").addEventListener("click", () => {
   const q = document.getElementById("stockInput").value.trim();
   if (q) searchStock(q, false);
 });
-
+}  // end if (首頁 DOM)

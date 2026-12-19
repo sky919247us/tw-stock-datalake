@@ -82,7 +82,9 @@ function loadTabDataIfNeeded(tabId, force = false) {
   } else if (tabId === "tabStock") {
     loadRealtime(activeKlineCode);
   } else if (tabId === "tabActiveEtf") {
-    loadActiveEtf(currentActiveEtf, force);
+    // 📊 ETF總覽（27 號檔）：載入 universe 並依子分頁載入（主動式持股進出才呼叫 loadActiveEtf）
+    if (typeof etfHubLoad === "function") etfHubLoad(force);
+    else loadActiveEtf(currentActiveEtf, force);
   } else if (tabId === "tabHeatmap") {
     loadPulse(force);
     if (currentHeatmapSub === "subsector") loadSubsectors(force);

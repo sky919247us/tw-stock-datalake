@@ -1,0 +1,60 @@
+name: ETF 總覽預算（上市＋上櫃全部 ETF → R2 dashboard/etf/）
+
+# 規格 docs/ETF總覽規格.md §8。獨立於 data.yml，避免和資料湖回補搶 concurrency。
+on:
+  schedule:
+    - cron: "30 12,23 * * 1-5"  # 台灣時間週一至週五 20:30；隔日 07:30 備援（已有的快照會略過）
+    - cron: "0 4 * * 6"          # 台灣時間週六 12:00：集保股權分散、產業別（每週）
+  workflow_dispatch:
+    inputs:
+      weekly:
+        description: "一併跑每週項目（集保、產業別、債券／槓桿／期貨型持股）"
+        type: boolean
+        default: false
+      only:
+        description: "只處理這些代號（逗號分隔，除錯用；寫 R2 時不覆寫 universe／dividends）"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etf-overview
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45   # 腳本自身時間預算 35 分鐘（--max-minutes），超過就略過剩下的外部抓取
+    env:
+      PYTHONIOENCODING: utf-8
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q -r dashboard/backend/requirements.txt requests
+
+      - name: ETF 總覽預算（清單、淨值、配息、持股、基本資料輪抓 → universe／detail／dividends）
+        working-directory: dashboard/backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          WEEKLY: ${{ (github.event.schedule == '0 4 * * 6' || inputs.weekly) && '--weekly' || '' }}
+          ONLY: ${{ inputs.only && format('--only {0}', inputs.only) || '' }}
+        run: python precompute_etf.py --max-minutes 35 $WEEKLY $ONLY
+
+      - name: 失敗通知
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LINE_CHANNEL_TOKEN: ${{ secrets.LINE_CHANNEL_TOKEN }}
+          LINE_CHANNEL_ID: ${{ secrets.LINE_CHANNEL_ID }}
+          LINE_CHANNEL_SECRET: ${{ secrets.LINE_CHANNEL_SECRET }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 tools/push.py "❌ ETF 總覽預算失敗：${RUN_URL}"

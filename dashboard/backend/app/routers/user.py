@@ -156,7 +156,7 @@ async def usage(req: Request):
 
 
 TAB_LABELS = {"tabHome": "首頁", "tabWatchlist": "自選", "tabStock": "個股", "tabInsti": "法人", "tabMargin": "融資",
-              "tabFutures": "期貨", "tabMacro": "總經", "tabHeatmap": "熱力圖", "tabScreens": "選股", "tabActiveEtf": "主動ETF",
+              "tabFutures": "期貨", "tabMacro": "總經", "tabHeatmap": "熱力圖", "tabScreens": "選股", "tabActiveEtf": "📊 ETF總覽",
               "tabAlerts": "處置", "tabEtfReview": "換股", "tabExdiv": "行事曆", "tabPtt": "股板閒聊"}
 
 

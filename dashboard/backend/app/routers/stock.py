@@ -1,4 +1,6 @@
 """個股端點。kline / intraday 直接轉打 Yahoo，與原站一致。"""
+import re
+
 from fastapi import APIRouter, Query, HTTPException
 from ..sources import yahoo, moneydj
 from ..db import store
@@ -134,3 +136,40 @@ async def etf_nav(code: str):
 @router.get("/active-etf/{code}")
 async def active_etf(code: str, force_refresh: int = 0, refresh: str = ""):
     return await impl.active_etf(code.strip().upper(), bool(force_refresh) or refresh == "true")
+
+
+# ---------------------------------------------------------------- ETF 總覽（盤後 precompute_etf.py 產出的 R2 JSON）
+_ETF_CODE = re.compile(r"^[0-9]{4,6}[A-Z]?$")  # 0050、006208、00981A、00679B；擋掉路徑穿越與其他字元
+
+
+async def _etf_precomputed(name: str, what: str):
+    """讀 dashboard/<name>.json（快取 10 分鐘）；store 不支援盤後預算時回 503，檔案不存在回 404。"""
+    from starlette.concurrency import run_in_threadpool
+    st = impl._st()
+    if not hasattr(st, "precomputed"):
+        raise HTTPException(503, "ETF 總覽需要 datalake／R2 設定（盤後預算 JSON）")
+
+    async def fetch():
+        return await run_in_threadpool(st.precomputed, name)
+    data = await impl.cached(f"etf_overview:{name}", 600, fetch)
+    if data is None:
+        raise HTTPException(404, f"查無 {what}（盤後預算尚未產生）")
+    return data
+
+
+@router.get("/etf/universe")
+async def etf_universe():
+    return await _etf_precomputed("etf/universe", "ETF 總覽清單")
+
+
+@router.get("/etf/dividends")
+async def etf_dividends():
+    return await _etf_precomputed("etf/dividends", "ETF 配息事件")
+
+
+@router.get("/etf/detail/{code}")
+async def etf_detail(code: str):
+    code = code.strip().upper()
+    if not _ETF_CODE.match(code):
+        raise HTTPException(400, "ETF 代號格式錯誤")
+    return await _etf_precomputed(f"etf/detail/{code}", f"ETF {code} 明細")
