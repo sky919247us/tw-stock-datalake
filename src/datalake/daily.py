@@ -2,6 +2,7 @@
   python -m datalake.daily                         # 最近一個交易日
   python -m datalake.daily --date 2026-11-27
   python -m datalake.daily --dates 2014-07-07,2021-04-19 --datasets twse_price --retry-empty   # 補指定缺日
+  python -m datalake.daily --dates 2018-03-31,2018-12-22                # 補週六補班交易日（--dates 不過濾週末）
   python -m datalake.daily --backfill 2013-01-01 2013-12-31 --max-minutes 340
   python -m datalake.daily --local ../lake ...     # 寫到本機資料夾（測試）
 物件路徑：
@@ -91,7 +92,8 @@ def main(argv=None):
             while d.weekday() >= 5:
                 d -= dt.timedelta(days=1)
             days = [d]
-    days = [d for d in days if d.weekday() < 5]
+    if not a.dates:  # --dates 明列的週六保留：2013–2018 有補班日交易（如 2018-03-31），其餘模式只抓平日
+        days = [d for d in days if d.weekday() < 5]
     if not days and a.backfill:
         print("回補已完成（游標已超過結束日），沒有要補的日期")
         return

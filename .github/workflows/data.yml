@@ -88,7 +88,11 @@ jobs:
           python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_insti,tpex_margin,tpex_daytrade --retry-empty --resume --max-minutes $(left)
           # 缺日補抓（規格 B：單一市場缺資料的交易日；已存在的檔會直接跳過）
           python -m datalake.daily --dates 2014-07-07,2014-10-17,2014-10-20,2014-10-21,2014-10-24,2014-12-16,2014-12-17,2014-12-18,2014-12-19,2015-01-23,2015-02-09,2015-04-22,2015-08-06,2016-06-29,2016-06-30,2016-07-01,2016-07-04,2021-04-19,2016-07-29,2016-11-17 --datasets twse_price,tpex_price,twse_insti,tpex_insti,twse_valuation,twse_foreign || echo "缺日補抓有部分失敗（下次排程再試）"
-          # 參考資料（除權息、減資、處置／注意、月營收、季報、指數、產業別、下市櫃）：期別游標續抓
+          # 週六補班交易日（2013–2018 共 11 天；舊版只抓平日而漏掉，造成還原價跨兩日跳空。已存在的檔會直接跳過）
+          python -m datalake.daily --dates 2013-02-23,2013-09-14,2014-12-27,2016-01-30,2016-06-04,2016-09-10,2017-02-18,2017-06-03,2017-09-30,2018-03-31,2018-12-22 || echo "週六補班日補抓有部分失敗（下次排程再試）"
+          # 2013 年公司事件（價格從 2013 起）：不帶 --resume，已定案的期別會跳過；游標只前進不倒退
+          python -m datalake.ref --datasets exdiv_twse,exdiv_tpex,capred_twse,capred_tpex,parval_twse --start 2013-01-01 --end 2013-12-31 --max-minutes $(left) || echo "2013 公司事件回補有部分失敗（下次排程再試）"
+          # 參考資料（除權息、減資、面額變更〔含新增 parval_tpex〕、處置／注意、月營收、季報、指數、產業別、下市櫃）：期別游標續抓
           python -m datalake.ref --start 2014-01-01 --resume --max-minutes $(left) || echo "參考資料回補有部分失敗（下次排程再試）"
           # 上櫃本益比／外資持股（新日資料集，獨立游標）
           python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_valuation,tpex_foreign --resume --max-minutes $(left)

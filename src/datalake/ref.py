@@ -2,6 +2,8 @@
 
   python -m datalake.ref --datasets exdiv_twse,exdiv_tpex --start 2014-01-01 --end 2026-12-18 [--local DIR] [--resume] [--max-minutes N]
   python -m datalake.ref --list
+  python -m datalake.ref --datasets exdiv_twse,exdiv_tpex,capred_twse,capred_tpex,parval_twse --start 2013-01-01 --end 2013-12-31
+      （補 2013 年公司事件：價格從 2013 起；不帶 --resume，游標不會倒退）
 
 物件路徑（period = 月 YYYY-MM／季 YYYYQn／年 YYYY／快照 YYYY-MM-DD）：
   ref_<name>/year=YYYY/<period>.parquet
@@ -168,6 +170,15 @@ def parval_twse(a, b):
     df, raw = _twse_range("change/TWTB8U", a, b)
     if df is not None:
         df = _std(df, "TWSE", "恢復買賣日期", "股票代號", "名稱", close_before="停止買賣前收盤價格", ref_price="恢復買賣參考價")
+        df["event"] = "parvalue"
+    return df, raw
+
+
+def parval_tpex(a, b):
+    """上櫃變更股票面額恢復買賣參考價（TPEx bulletin/pvChgRslt，2019-09 起才有案例）。"""
+    df, raw = _tpex_range("bulletin/pvChgRslt", a, b)
+    if df is not None:
+        df = _std(df, "TPEx", "恢復買賣日期", "證券代號", "證券名稱", close_before="最後交易日之收盤價格", ref_price="恢復買賣開始參考價")
         df["event"] = "parvalue"
     return df, raw
 
@@ -364,19 +375,45 @@ def basics(a, b):
     return df, json.dumps({"twse": raw_l, "tpex": raw_o}, ensure_ascii=False)
 
 
+# 上櫃終止原因類別（TPEx「終止上櫃公司」查詢的 reason 參數）
+TPEX_DELIST_REASON = {0: "合併或股份轉換", 1: "轉換設立金控", 2: "轉上市", 3: "取消第二類股轉興櫃或公開發行",
+                      4: "拒絕往來或退票", 5: "其他原因", 6: "管理股票終止上櫃"}
+
+
+def _tpex_delisted(reason: int):
+    """TPEx 終止上櫃公司，date=ALL 取全部年度（不帶 date 只回今年）；paging-size 放大避免只回前 10 筆。"""
+    raw = _get("https://www.tpex.org.tw/www/zh-tw/company/deListed?date=ALL&reason="
+               f"{reason}&paging-offset=0&paging-size=5000&response=json")
+    t = (json.loads(raw).get("tables") or [{}])[0]
+    data = t.get("data") or []
+    if t.get("totalCount") is not None and len(data) < int(t["totalCount"]):
+        raise RuntimeError(f"終止上櫃清單不完整：{len(data)}/{t['totalCount']}")
+    return (_clean(t["fields"], data) if data else None), raw
+
+
 def delist(a, b):
+    """下市櫃清單快照。上市：TWSE 終止上市公司（2001 起）；上櫃：TPEx 終止上櫃公司全部年度（1992 起）。
+    標準欄：market, code, name, delist_date, reason（原文）, reason_type（上櫃才有：TPEX_DELIST_REASON）。"""
     raw_l = _get("https://www.twse.com.tw/rwd/zh/company/suspendListingCsvAndHtml?type=open_data&response=json")
-    raw_o = _get("https://www.tpex.org.tw/www/zh-tw/company/deListed?response=json")
     L = pd.read_csv(io.StringIO(raw_l), dtype=str)
     l = pd.DataFrame({"market": "TWSE", "code": L.iloc[:, 2].str.strip(), "name": L.iloc[:, 1].str.strip(),
-                      "delist_date": [roc_date(x) for x in L.iloc[:, 0]], "reason": ""})
-    f, data = _json_table(raw_o)
-    O = _clean(f, data)
-    o = pd.DataFrame({"market": "TPEx", "code": O["股票代號"], "name": O["公司名稱"],
-                      "delist_date": [roc_date(x) for x in O["終止上櫃日期"]], "reason": O["終止上櫃原因"]})
+                      "delist_date": [roc_date(x) for x in L.iloc[:, 0]], "reason": "", "reason_type": ""})
+    raws = {"twse": raw_l}
+    O, raws["tpex"] = _tpex_delisted(-1)
+    if O is None:
+        raise RuntimeError("終止上櫃清單為空")
+    typ = {}
+    for k, label in TPEX_DELIST_REASON.items():
+        t, raws[f"tpex_reason{k}"] = _tpex_delisted(k)
+        if t is not None:
+            typ.update({(c, d): label for c, d in zip(t["股票代號"].str.strip(), t["終止上櫃日期"])})
+    code = O["股票代號"].str.strip()
+    o = pd.DataFrame({"market": "TPEx", "code": code, "name": O["公司名稱"],
+                      "delist_date": [roc_date(x) for x in O["終止上櫃日期"]], "reason": O["終止上櫃原因"],
+                      "reason_type": [typ.get((c, d), "") for c, d in zip(code, O["終止上櫃日期"])]})
     df = pd.concat([l, o], ignore_index=True)
     df.insert(0, "fetch_date", pd.Timestamp(a))
-    return df, json.dumps({"twse": raw_l, "tpex": raw_o}, ensure_ascii=False)
+    return df, json.dumps(raws, ensure_ascii=False)
 
 
 # chunk：month / quarter / year / snapshot（以抓取日為期別，每天最多一次）；lag：期末後幾天才算定案
@@ -386,6 +423,7 @@ DATASETS = {
     "capred_twse": (capred_twse, "year", 3),
     "capred_tpex": (capred_tpex, "year", 3),
     "parval_twse": (parval_twse, "year", 3),
+    "parval_tpex": (parval_tpex, "year", 3),
     "etfsplit_twse": (etfsplit_twse, "year", 3),
     "disposal_twse": (disposal_twse, "month", 3),
     "disposal_tpex": (disposal_tpex, "month", 3),
@@ -419,6 +457,13 @@ def periods(chunk: str, start: dt.date, end: dt.date):
     return out
 
 
+def _advance(store, ck: str, nxt: dt.date) -> None:
+    """游標只前進不後退：補抓較早年度（如 --start 2013-01-01 --end 2013-12-31）不會把續傳游標拉回去。"""
+    if store.exists(ck) and store.get(ck).decode().strip() >= nxt.isoformat():
+        return
+    store.put(ck, nxt.isoformat().encode())
+
+
 def run(store, name, start, end, resume=False, force=False, deadline=None, today=None) -> str:
     fn, chunk, lag = DATASETS[name]
     today = today or dt.datetime.now(TZ).date()
@@ -437,7 +482,7 @@ def run(store, name, start, end, resume=False, force=False, deadline=None, today
         if not force and final and (store.exists(k) or store.exists(f"ref_{name}/_empty/{label}")):
             stats["skip"] += 1
             if cursor_ok and chunk != "snapshot":
-                store.put(ck, (b + dt.timedelta(days=1)).isoformat().encode())
+                _advance(store, ck, b + dt.timedelta(days=1))
             continue
         try:
             df, raw = fn(a, min(b, end) if chunk != "snapshot" else b)
@@ -464,7 +509,7 @@ def run(store, name, start, end, resume=False, force=False, deadline=None, today
         if not final:
             cursor_ok = False
         if cursor_ok and chunk != "snapshot":
-            store.put(ck, (b + dt.timedelta(days=1)).isoformat().encode())
+            _advance(store, ck, b + dt.timedelta(days=1))
         print(f"  {name} {label}: {0 if df is None else len(df)} 筆{'（未定案）' if not final else ''}", flush=True)
     print(f"{name} 完成：{stats}", flush=True)
     return "error" if stats["error"] else "ok"

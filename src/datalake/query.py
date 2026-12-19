@@ -22,16 +22,27 @@ Python 內使用：
   margin / daytrade 的原始資料集若尚無檔案，建成同欄位的空 view，不影響其他查詢。
   valuation / shares 另有 market 欄（上櫃取 tpex_valuation / tpex_foreign，有檔才併入）。
 參考資料 view（datalake.ref 產生；缺檔則為空 view）：
-  corp_events  market, date, code, name, event, close_before, ref_price   （除權息、減資、面額變更、ETF 分割）
-  adj_factor   market, date, code, event, ratio, factor   （factor = 套用於該日「之前」價格的累積還原係數）
+  corp_events  market, date, code, name, event, close_before, ref_price, adj_ref
+               （除權息、減資、面額變更〔上市＋上櫃〕、ETF 分割；adj_ref = 還原用參考價：除權息取「減除股利參考價」
+                 ＝只扣現金／股票股利、不含現金增資認購權〔交易所開盤基準也不因現增下調〕，其餘事件 = ref_price）
+  adj_factor   market, date, code, event, ratio, ref_ratio, factor   （ratio = adj_ref / close_before；ref_ratio = 交易所參考價 / 前收；
+               同一事件跨檔重複只算一次；
+               factor = 套用於該日「之前」價格的累積還原係數；依「代號」串接，上櫃轉上市前後連續）
   price_adj    price 全部欄位 + factor, adj_open, adj_high, adj_low, adj_close（向後還原，最新價 = 原價）
+               + adj_ret（與同代號上一個有成交日的還原收盤報酬）, adj_suspect, adj_reason：
+               adj_suspect = 還原後報酬超過「單日」漲跌幅上限（2015-06-01 前 7%、之後 10%，加 tick 進位容忍；
+               現增除權日跌停改以交易所除權參考價計）；
+               adj_reason：new_listing（上市〔櫃〕前 5 個交易日，無漲跌幅限制）、multi_day（距上次成交 ≥2 交易日：停牌／無成交
+               期間參考價累積變動〔多屬制度內〕，少數為缺減資等事件）、relisted（距上次成交 >60 交易日：
+               長期停牌、重新上市或代號重用）、unexplained（相鄰交易日即超限：缺事件或資料錯誤）。回測建議排除 adj_suspect。
   disposal     market, date（公告日）, code, name, start, end, condition
   notice       market, date, code, name, condition
   index_daily  date, index_name（TAIEX / TAIEX_TR / TPEX）, open, high, low, close（報酬指數只有 close）
   revenue      market, ym, date, code, name, rev, rev_lm, rev_ly, rev_cum, rev_cum_ly, industry, avail_date（次月 10 日）
   financials   market, year, quarter, code, name, {revenue,op_income,ni_parent,eps}_{ytd,q}, total_assets, equity_parent, avail_date
   basics       最新一次快照：market, code, name, full_name, industry_code, listing_date, fetch_date
-  delist       最新一次快照：market, code, name, delist_date, reason, fetch_date
+  delist       最新一次快照：market, code, name, delist_date, reason, reason_type（上櫃：轉上市／合併／管理股票…）, fetch_date
+               上市：TWSE 終止上市公司（2001 起）；上櫃：TPEx 終止上櫃公司全部年度（1992 起）
 """
 from __future__ import annotations
 
@@ -44,7 +55,7 @@ DATASETS = ["twse_price", "twse_insti", "twse_valuation", "twse_foreign", "tpex_
             "twse_margin", "tpex_margin", "twse_daytrade", "tpex_daytrade", "tpex_valuation", "tpex_foreign"]
 OPTIONAL = {"twse_margin", "tpex_margin", "twse_daytrade", "tpex_daytrade", "tpex_valuation", "tpex_foreign"}  # 新資料集，可能尚無檔案
 # 參考資料集（datalake.ref 產生，ref_<name>/year=*/*.parquet）；缺檔則對應 view 為空
-REF = ["exdiv_twse", "exdiv_tpex", "capred_twse", "capred_tpex", "parval_twse", "etfsplit_twse",
+REF = ["exdiv_twse", "exdiv_tpex", "capred_twse", "capred_tpex", "parval_twse", "parval_tpex", "etfsplit_twse",
        "disposal_twse", "disposal_tpex", "notice_twse", "notice_tpex", "index_taiex", "index_taiex_tr", "index_tpex",
        "revenue", "financials", "basics", "delist"]
 
@@ -161,6 +172,10 @@ def _margin_daytrade_views(con) -> None:
         LEFT JOIN price p ON p.code = d.code AND p.date = d.date AND p.market = d.market""")
 
 
+def _cols(con, view: str) -> set[str]:
+    return {r[0] for r in con.sql(f"DESCRIBE {view}").fetchall()} if _has(con, view) else set()
+
+
 def _union(con, name: str, parts: list[str], empty: str) -> None:
     """parts 中來源存在者 UNION ALL；全缺則建空 view（empty 為帶型別的欄位清單）。"""
     ok = [p for ds, p in parts if _has(con, ds)]
@@ -176,26 +191,62 @@ def _ref_views(con, base: str) -> None:
         except duckdb.Error:
             pass
     T, V, D = "CAST(NULL AS TIMESTAMP)", "CAST(NULL AS VARCHAR)", "CAST(NULL AS DOUBLE)"
-    ev = "SELECT market, date, code, name, event, close_before, ref_price FROM ref_{}"
-    _union(con, "corp_events", [(f"ref_{x}", ev.format(x)) for x in
-                                ("exdiv_twse", "exdiv_tpex", "capred_twse", "capred_tpex", "parval_twse", "etfsplit_twse")],
-           f"{V} AS market, {T} AS date, {V} AS code, {V} AS name, {V} AS event, {D} AS close_before, {D} AS ref_price")
-    # 還原因子：每個事件 ratio = 參考價 / 前收；factor = 該事件（含）之後所有事件 ratio 連乘，套用在事件日「之前」的價格
+    ev = "SELECT market, date, code, name, event, close_before, ref_price, {} AS adj_ref FROM ref_{}"
+    div_ref = "coalesce(TRY_CAST(replace(\"減除股利參考價\", ',', '') AS DOUBLE), ref_price)"
+    _union(con, "corp_events", [(f"ref_{x}", ev.format(div_ref if x.startswith("exdiv") else "ref_price", x)) for x in
+                                ("exdiv_twse", "exdiv_tpex", "capred_twse", "capred_tpex", "parval_twse", "parval_tpex",
+                                 "etfsplit_twse")],
+           f"{V} AS market, {T} AS date, {V} AS code, {V} AS name, {V} AS event, {D} AS close_before, {D} AS ref_price, "
+           f"{D} AS adj_ref")
+    # 還原因子：每個事件 ratio = adj_ref / 前收（同一事件在不同期別檔或改名後重複出現，去重時不看 name／market）；
+    # factor = 該事件（含）之後所有事件 ratio 連乘，套用在事件日「之前」的價格；依代號串接（上櫃轉上市沿用同代號）
     con.sql("""CREATE OR REPLACE VIEW adj_factor AS
-        WITH e AS (
-            SELECT market, date, code, string_agg(DISTINCT event, ',') AS event, exp(sum(ln(ref_price / close_before))) AS ratio
-            FROM (SELECT DISTINCT * FROM corp_events)
-            WHERE close_before > 0 AND ref_price > 0 AND ref_price / close_before BETWEEN 0.01 AND 100
-            GROUP BY 1, 2, 3)
-        SELECT *, exp(sum(ln(ratio)) OVER (PARTITION BY market, code ORDER BY date DESC
+        WITH d AS (
+            SELECT code, date, event, close_before, adj_ref, min(market) AS market, min(ref_price) AS ref_price
+            FROM corp_events
+            WHERE close_before > 0 AND adj_ref > 0 AND adj_ref / close_before BETWEEN 0.01 AND 100
+            GROUP BY 1, 2, 3, 4, 5),
+        e AS (
+            SELECT min(market) AS market, date, code, string_agg(DISTINCT event, ',') AS event,
+                   exp(sum(ln(adj_ref / close_before))) AS ratio,
+                   exp(sum(ln(coalesce(ref_price, adj_ref) / close_before))) AS ref_ratio
+            FROM d GROUP BY date, code)
+        SELECT *, exp(sum(ln(ratio)) OVER (PARTITION BY code ORDER BY date DESC
                                          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) AS factor
         FROM e""")
+    # 異常旗標：與上一個有成交日比較還原收盤；k = 中間經過的交易日數（以全市場交易日曆計）
     con.sql("""CREATE OR REPLACE VIEW price_adj AS
-        SELECT p.*, coalesce(f.factor, 1.0) AS factor,
-               p.open * coalesce(f.factor, 1.0) AS adj_open, p.high * coalesce(f.factor, 1.0) AS adj_high,
-               p.low * coalesce(f.factor, 1.0) AS adj_low, p.close * coalesce(f.factor, 1.0) AS adj_close
-        FROM price p ASOF LEFT JOIN adj_factor f
-          ON p.market = f.market AND p.code = f.code AND f.date > p.date""")
+        WITH cal AS (SELECT date, row_number() OVER (ORDER BY date) AS i FROM (SELECT DISTINCT date FROM price)),
+        b AS (
+            SELECT p.*, coalesce(f.factor, 1.0) AS factor, c.i AS _i,
+                   least(coalesce(g.ref_ratio / g.ratio, 1.0), 1.0) AS _xr
+            FROM price p ASOF LEFT JOIN adj_factor f ON p.code = f.code AND f.date > p.date
+            LEFT JOIN cal c ON c.date = p.date
+            LEFT JOIN adj_factor g ON g.code = p.code AND g.date = p.date),
+        w AS (
+            SELECT *, CASE WHEN close > 0 THEN close * factor END AS _ac,
+                   last_value(CASE WHEN close > 0 THEN close * factor END IGNORE NULLS) OVER pw AS _pac,
+                   last_value(CASE WHEN close > 0 THEN close END IGNORE NULLS) OVER pw AS _pc,
+                   last_value(CASE WHEN close > 0 THEN _i END IGNORE NULLS) OVER pw AS _pi,
+                   min(_i) OVER (PARTITION BY code) AS _i0
+            FROM b
+            WINDOW pw AS (PARTITION BY code ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)),
+        r AS (
+            SELECT *, _ac / _pac - 1 AS adj_ret, _i - _pi AS _k,
+                   CASE WHEN date < DATE '2015-06-01' THEN 0.07 ELSE 0.10 END AS _lim,
+                   0.005 + 0.01 / _pc AS _tol
+            FROM w),
+        o AS (  -- 現增除權日：跌停以含認購權的除權參考價計（_xr = ref_ratio / ratio ≤ 1），漲停仍以開盤基準計
+            SELECT *, adj_ret > _lim + _tol OR adj_ret < (1 - _lim) * _xr - 1 - _tol AS _out FROM r)
+        SELECT * EXCLUDE (_i, _ac, _pac, _pc, _pi, _i0, _k, _lim, _tol, _xr, _out),
+               open * factor AS adj_open, high * factor AS adj_high, low * factor AS adj_low, close * factor AS adj_close,
+               coalesce(_out, false) AS adj_suspect,
+               CASE WHEN _out THEN
+                   CASE WHEN _i - _i0 < 5 AND _i0 > 5 THEN 'new_listing'
+                        WHEN _k > 60 THEN 'relisted'
+                        WHEN _k >= 2 THEN 'multi_day'
+                        ELSE 'unexplained' END END AS adj_reason
+        FROM o""")
     _union(con, "disposal", [(f"ref_{x}", f"SELECT market, date, code, name, start, \"end\", condition FROM ref_{x}")
                              for x in ("disposal_twse", "disposal_tpex")],
            f"{V} AS market, {T} AS date, {V} AS code, {V} AS name, {T} AS start, {T} AS \"end\", {V} AS condition")
@@ -224,9 +275,10 @@ def _ref_views(con, base: str) -> None:
     _union(con, "basics", [("ref_basics", """SELECT market, code, name, full_name, industry_code, listing_date, fetch_date
                                 FROM ref_basics WHERE fetch_date = (SELECT max(fetch_date) FROM ref_basics)""")],
            f"{V} AS market, {V} AS code, {V} AS name, {V} AS full_name, {V} AS industry_code, {T} AS listing_date, {T} AS fetch_date")
-    _union(con, "delist", [("ref_delist", """SELECT market, code, name, delist_date, reason, fetch_date
+    _union(con, "delist", [("ref_delist", f"""SELECT market, code, name, delist_date, reason,
+                                {'reason_type' if _cols(con, 'ref_delist') >= {'reason_type'} else 'CAST(NULL AS VARCHAR)'} AS reason_type, fetch_date
                                 FROM ref_delist WHERE fetch_date = (SELECT max(fetch_date) FROM ref_delist)""")],
-           f"{V} AS market, {V} AS code, {V} AS name, {T} AS delist_date, {V} AS reason, {T} AS fetch_date")
+           f"{V} AS market, {V} AS code, {V} AS name, {T} AS delist_date, {V} AS reason, {V} AS reason_type, {T} AS fetch_date")
 
 
 def main(argv=None):
