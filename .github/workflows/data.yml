@@ -48,7 +48,7 @@ jobs:
       - name: 每日抓取
         if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')
         working-directory: src
-        run: python -m datalake.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }}
+        run: python -m datalake.daily --retry-empty ${{ inputs.date && format('--date {0}', inputs.date) || '' }}
 
       - name: 驗證 DuckDB 能直接查 R2
         if: github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')

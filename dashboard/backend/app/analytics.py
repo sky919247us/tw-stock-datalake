@@ -130,7 +130,7 @@ def chip_screens(st, window: int = 21) -> dict[str, Any]:
 # ---------------------------------------------------------------- 技術選股
 def _kd(df: pd.DataFrame, n=9):
     low, high = df["low"].rolling(n).min(), df["high"].rolling(n).max()
-    rsv = ((df["close"] - low) / (high - low).replace(0, pd.NA) * 100).astype(float).fillna(50)
+    rsv = ((df["close"] - low) / (high - low).replace(0, float("nan")) * 100).astype(float).fillna(50)
     k = rsv.ewm(alpha=1 / 3, adjust=False).mean()
     d = k.ewm(alpha=1 / 3, adjust=False).mean()
     return k, d
