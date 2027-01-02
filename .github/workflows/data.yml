@@ -98,6 +98,16 @@ jobs:
           # 上櫃本益比／外資持股（新日資料集，獨立游標）
           python -m datalake.daily --backfill 2014-01-01 "$END" --datasets tpex_valuation,tpex_foreign --resume --max-minutes $(left)
 
+      # 期交所 OpenAPI 只有最新一個交易日、漏掉就補不回來：前面步驟失敗也照跑
+      - name: 期貨三大法人逐日累積
+        if: ${{ !cancelled() && (github.event.schedule == '30 11,15,23 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily')) }}
+        working-directory: dashboard/backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          pip install -q -r requirements.txt
+          python precompute_futures.py
+
       - name: 失敗通知
         if: failure()
         env:

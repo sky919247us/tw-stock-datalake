@@ -142,7 +142,7 @@ def main() -> int:
         print(f"✗ recent: {e}", file=sys.stderr)
     for name, fn in (("pe_history", lambda: export_pe_history(st, blob)), ("etf_holdings", lambda: export_etf_holdings(blob)),
                      ("market_history", lambda: export_market_history(blob)),
-                     ("futures_history", lambda: __import__("precompute_futures").run(st, blob)),
+                     # 期貨法人歷史由 data.yml 的獨立步驟執行（來源只有最新一日，不能被前面步驟的失敗連累）
                      ("active_etf", lambda: __import__("precompute_active_etf").run(st, blob)),
                      # 總經分頁：各自獨立，單項失敗不影響其他（後端沿用上次 JSON）
                      ("macro_yields", lambda: __import__("precompute_macro_yields").run(st, blob)),
