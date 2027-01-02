@@ -5,18 +5,16 @@
 from __future__ import annotations
 
 import asyncio
-import csv
 import datetime as dt
-import io
 import math
+import re
 from typing import Any
 
-from .stock_impl import TZ, BROWSER_UA, cached, _get, _num, sql, _st
-from .sources.http import client
+from .stock_impl import TZ, cached, _get, _num, sql, _st
 from .sources import yahoo, twse
 
 OPENAPI_TAIFEX = "https://openapi.taifex.com.tw/v1"
-TAIFEX_FUT_CSV = "https://www.taifex.com.tw/cht/3/futContractsDateDown"
+TAIFEX_INSTI_API = f"{OPENAPI_TAIFEX}/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate"
 TX, MTX, TMF = "臺股期貨", "小型臺指期貨", "微型臺指期貨"
 WHO = {"外資及陸資": "foreign", "投信": "trust", "自營商": "dealer"}
 
@@ -41,35 +39,37 @@ def _insti_rows_from_openapi(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         who = WHO.get(r.get("Item", ""))
-        if not who:
+        date = _iso8(r.get("Date", ""))
+        # 日期或淨額欄位缺漏（例如來源改欄名）就丟掉該列，不能讓缺值變成 0
+        if (not who or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)
+                or _num(r.get("TradingVolume(Net)")) is None or _num(r.get("OpenInterest(Net)")) is None):
             continue
-        out.append({"date": _iso8(r.get("Date", "")), "contract": r.get("ContractCode", ""), "who": who,
+        out.append({"date": date, "contract": r.get("ContractCode", ""), "who": who,
                     "trade_long": _i(r.get("TradingVolume(Long)")), "trade_short": _i(r.get("TradingVolume(Short)")),
                     "trade_net": _i(r.get("TradingVolume(Net)")), "oi_long": _i(r.get("OpenInterest(Long)")),
                     "oi_short": _i(r.get("OpenInterest(Short)")), "oi_net": _i(r.get("OpenInterest(Net)"))})
     return out
 
 
-def parse_insti_csv(text: str) -> list[dict]:
-    """futContractsDateDown CSV（big5）→ 統一格式。欄序：日期,商品,身份別,多方口數,多方金額,空方口數,空方金額,
-    淨口數,淨金額,多方未平倉口數,金額,空方未平倉口數,金額,淨未平倉口數,金額"""
-    out = []
-    for c in csv.reader(io.StringIO(text)):
-        if len(c) < 15 or c[2].strip() not in WHO:
-            continue
-        out.append({"date": _iso8(c[0].strip()), "contract": c[1].strip(), "who": WHO[c[2].strip()],
-                    "trade_long": _i(c[3]), "trade_short": _i(c[5]), "trade_net": _i(c[7]),
-                    "oi_long": _i(c[9]), "oi_short": _i(c[11]), "oi_net": _i(c[13])})
-    return out
+async def insti_latest(force: bool = False) -> list[dict]:
+    """期交所 OpenAPI 三大法人期貨（全部商品，只有最新一個交易日）→ 統一格式；抓取失敗回 []。"""
+    async def f():
+        return (await _get(TAIFEX_INSTI_API)).json()
+    return _insti_rows_from_openapi(await cached("fut:oa_insti", 1800, f, force) or [])
 
 
-async def insti_csv(start: str, end: str, commodity: str = "") -> list[dict]:
-    """期交所三大法人期貨（區間 CSV 下載）。start/end: YYYY-MM-DD。commodity 空字串＝全部商品。"""
-    r = await client().post(TAIFEX_FUT_CSV, headers={"User-Agent": BROWSER_UA},
-                            data={"queryStartDate": start.replace("-", "/"), "queryEndDate": end.replace("-", "/"),
-                                  "commodityId": commodity})
-    r.raise_for_status()
-    return parse_insti_csv(r.content.decode("big5", "replace"))
+def insti_complete(rows: list[dict]) -> bool:
+    """台指期三種身份別都有才算完整，避免把缺漏的身份別當成 0。"""
+    return {r["who"] for r in rows if r["contract"] == TX} == set(WHO.values())
+
+
+async def insti_by_date(date: str) -> list[dict] | None:
+    """盤後逐日累積的 dashboard/futures_insti/<date>.json（OpenAPI 沒有歷史，只能查累積過的日子）。"""
+    from starlette.concurrency import run_in_threadpool
+    pre = getattr(_st(), "precomputed", None)
+    if not pre or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        return None
+    return (await run_in_threadpool(pre, f"futures_insti/{date}") or {}).get("rows")
 
 
 def _fut_quote(rows: list[dict], session: str) -> dict | None:
@@ -143,16 +143,15 @@ async def futures(date: str = "", force: bool = False) -> dict:
     async def oa(name):
         return (await _get(f"{OPENAPI_TAIFEX}/{name}")).json()
 
-    latest = await cached("fut:oa_insti", 1800, lambda: oa("MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate"), force) or []
+    insti = await insti_latest(force)
     quotes = await cached("fut:oa_daily", 1800, lambda: oa("DailyMarketReportFut"), force) or []
     pcr = await cached("fut:oa_pcr", 1800, lambda: oa("PutCallRatio"), force) or []
-    insti = _insti_rows_from_openapi(latest)
     d = insti[0]["date"] if insti else ""
     srcs["insti"] = "期交所 OpenAPI 三大法人期貨" if insti else "期交所 OpenAPI 抓取失敗"
     if date and date != d:
-        rows = await cached(f"fut:csv:{date}", 86400, lambda: insti_csv(date, date), force)
+        rows = await insti_by_date(date)
         insti, d = rows or [], date
-        srcs["insti"] = f"期交所 futContractsDateDown {date}" if rows else f"期交所 {date} 無資料或抓取失敗"
+        srcs["insti"] = f"期交所 OpenAPI 每日累積 {date}" if rows else f"{date} 沒有累積資料（期交所 OpenAPI 僅提供最新一日）"
         quotes = [q for q in quotes if _iso8(q.get("Date", "")) == date]
     srcs["quotes"] = "期交所 OpenAPI DailyMarketReportFut（近月台指期）" if quotes else "無行情（OpenAPI 僅提供最新一日）"
     srcs["pcr"] = "期交所 OpenAPI PutCallRatio" if pcr else "抓取失敗"
@@ -185,18 +184,6 @@ def hist_rows(insti: list[dict], closes: dict[str, float]) -> list[dict]:
     return out
 
 
-async def latest_insti_date() -> dt.date | None:
-    """期交所最新已公布的法人資料日（區間 CSV 的結束日若為未公布日會回殘缺資料，需夾住）。"""
-    async def f():
-        return (await _get(f"{OPENAPI_TAIFEX}/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate")).json()
-    rows = await cached("fut:oa_insti", 1800, f) or []
-    d = _iso8(rows[0].get("Date", "")) if rows else ""
-    try:
-        return dt.date.fromisoformat(d)
-    except ValueError:
-        return None
-
-
 async def futures_history(days: int = 60) -> dict:
     from starlette.concurrency import run_in_threadpool
     pre = getattr(_st(), "precomputed", None)
@@ -204,16 +191,8 @@ async def futures_history(days: int = 60) -> dict:
     if data and data.get("days"):
         rows, src = data["days"], f"盤後彙整 {data.get('updated', '')}".strip()
     else:
-        async def live():
-            end = await latest_insti_date() or _now().date()
-            ins = await insti_csv((end - dt.timedelta(days=14)).isoformat(), end.isoformat(), "TXF")
-            try:
-                cl = await taiex_closes("1mo")
-            except Exception:
-                cl = {}
-            return hist_rows(ins, cl)
-        rows = await cached("fut:hist_live", 1800, live) or []
-        src = "即時抓取近兩週（盤後彙整檔不存在）" if rows else "期交所抓取失敗"
+        rows = hist_rows(await insti_latest(), {})
+        src = "期交所 OpenAPI 最新一日（盤後彙整檔不存在）" if rows else "期交所抓取失敗"
     rows = rows[-max(1, days):] if days > 0 else rows
     return {"count": len(rows), "days": rows, "sources": {"history": src}}
 
